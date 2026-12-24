@@ -13,11 +13,24 @@ import com.lagradost.cloudstream3.desktop.init.initProviders
 import com.lagradost.cloudstream3.desktop.init.initProxy
 import com.lagradost.cloudstream3.desktop.init.initSecurity
 import com.lagradost.cloudstream3.desktop.init.launchAutoUpdater
+import com.lagradost.cloudstream3.desktop.player.CLibrary
 import com.lagradost.cloudstream3.desktop.ui.CloudstreamApp
 import com.lagradost.common.logging.AppLogger
 import com.lagradost.common.platform.PlatformPaths
 import okio.Path.Companion.toOkioPath
 import java.io.File
+
+internal fun configureWindowManager() {
+    if (PlatformPaths.currentOS != PlatformPaths.OS.LINUX) return
+    if (System.getenv("WAYLAND_DISPLAY").isNullOrBlank() && System.getenv("XDG_SESSION_TYPE") != "wayland") return
+
+    // XToolkit checks the native process environment once, before the first window is created.
+    // This also covers direct launches of the packaged binary without the shell wrapper.
+    val flag = "_JAVA_AWT_WM_NONREPARENTING"
+    if (System.getenv(flag) == null && CLibrary.INSTANCE?.setenv(flag, "1", 0) != 0) {
+        AppLogger.w("Could not enable XWayland resize handling. Launch with $flag=1.")
+    }
+}
 
 /**
  * Single unified entry point for CloudStream Desktop Client.
@@ -32,9 +45,7 @@ import java.io.File
  *   7. Compose UI window
  */
 fun main() {
-    // Fix for Linux non-reparenting tiling window managers (Hyprland, Sway, bspwm, Xmonad)
-    // Ensures Java AWT / Skiko updates the canvas viewport when the window is tiled/resized.
-    System.setProperty("_JAVA_AWT_WM_NONREPARENTING", "1")
+    configureWindowManager()
     System.setProperty("awt.useSystemAAFontSettings", "on")
     System.setProperty("swing.aatext", "true")
 

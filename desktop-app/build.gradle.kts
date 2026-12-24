@@ -147,7 +147,6 @@ compose.desktop {
         mainClass = "com.lagradost.cloudstream3.desktop.MainKt"
         jvmArgs +=
             listOf(
-                "-D_JAVA_AWT_WM_NONREPARENTING=1",
                 "-Dawt.useSystemAAFontSettings=on",
                 "-Dswing.aatext=true",
             )
