@@ -48,7 +48,7 @@ import com.lagradost.common.storage.WatchList
 import kotlinx.coroutines.delay
 
 private val Cream = Color(0xFFF4F1EB)
-private val Ink = Color(0xFF121113)
+private val Ink = Color(0xFF090B12)
 
 private fun Dp.heroInset() = (this * .0435f).coerceIn(18.dp, 116.dp)
 
@@ -132,11 +132,11 @@ private fun Backdrop(image: String?, poster: String?, modifier: Modifier) {
         // Keep the centre of the frame bright and shade the title and controls independently.
         Box(
             Modifier.fillMaxSize()
-                .background(Brush.horizontalGradient(0f to Color(0xA0100F13), .28f to Color(0x620B0A0D), .65f to Color.Transparent))
+                .background(Brush.horizontalGradient(0f to Color(0xB0090B12), .28f to Color(0x620B0A0D), .65f to Color.Transparent))
                 .background(
                     Brush.verticalGradient(
                         0f to Color(0x8009080B), .12f to Color.Transparent, .50f to Color.Transparent,
-                        .68f to Color(0x2E0C090A), .85f to Color(0x990C090A), 1f to Color(0xED0F0D0F),
+                        .68f to Color(0x2E0C090A), .85f to Color(0xAA090B12), 1f to Color(0xFC090B12),
                     ),
                 ),
         )
@@ -145,9 +145,8 @@ private fun Backdrop(image: String?, poster: String?, modifier: Modifier) {
 
 @Composable
 private fun TitleText(name: String, compact: Boolean) {
-    val title = if (name.length >= 20) name.replaceFirst(": ", ":\n") else name
     Text(
-        title, fontSize = if (compact) 34.sp else 48.sp, lineHeight = if (compact) 38.sp else 51.sp,
+        displayTitle(name), fontSize = if (compact) 34.sp else 48.sp, lineHeight = if (compact) 38.sp else 51.sp,
         fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp, color = Color.White,
         maxLines = 3, overflow = TextOverflow.Ellipsis,
     )
@@ -312,9 +311,10 @@ private fun RoundAction(
     val hovered by interaction.collectIsHoveredAsState()
     val active = focused || hovered
     val fill = when {
-        active -> Cream
+        focused -> MaterialTheme.colorScheme.primary
+        hovered -> Cream
         back -> Color(0xBB111013)
-        else -> Color(0xB34D494C)
+        else -> Color(0xAD383C4D)
     }
     Box(modifier) {
         TooltipBox(
@@ -323,7 +323,7 @@ private fun RoundAction(
         ) {
             Box(
                 Modifier.size(if (back) 42.dp else 46.dp).clip(CircleShape)
-                    .background(fill).border(1.dp, if (back) Color(0x33FFFFFF) else Color.Transparent, CircleShape)
+                    .background(fill).border(1.dp, if (active) Color.Transparent else Color(0x38FFFFFF), CircleShape)
                     .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = click),
                 contentAlignment = Alignment.Center,
             ) {
@@ -335,7 +335,7 @@ private fun RoundAction(
 
 @Composable
 internal fun TvTitleExtras(nav: NavController, provider: MainAPI, data: LoadResponse) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 18.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 22.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(provider.name, style = MaterialTheme.typography.titleMedium)
             TextButton(onClick = { nav.search(data.name) }, modifier = Modifier.tvFocus()) {
@@ -345,12 +345,12 @@ internal fun TvTitleExtras(nav: NavController, provider: MainAPI, data: LoadResp
             }
         }
         if (!data.actors.isNullOrEmpty()) {
-            Text("Cast", Modifier.padding(vertical = 12.dp), style = MaterialTheme.typography.titleLarge)
+            Text("Cast", Modifier.padding(vertical = 18.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 items(data.actors.orEmpty()) { person ->
-                    Column(Modifier.width(96.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.width(106.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         CastAvatar(person.actor.name, provider.fixUrlNull(person.actor.image))
-                        Text(person.actor.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
+                        Text(person.actor.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                         person.roleString?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall, color = Color.LightGray) }
                     }
                 }
@@ -363,8 +363,8 @@ internal fun TvTitleExtras(nav: NavController, provider: MainAPI, data: LoadResp
 internal fun TvRecommendations(nav: NavController, provider: MainAPI, data: LoadResponse) {
     val titles = data.recommendations.orEmpty()
     if (titles.isEmpty()) return
-    Text("Recommendations", Modifier.padding(18.dp), style = MaterialTheme.typography.titleLarge)
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 18.dp)) {
+    Text("Recommendations", Modifier.padding(horizontal = 32.dp, vertical = 18.dp), style = MaterialTheme.typography.titleLarge)
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 32.dp)) {
         items(titles) { item ->
             PosterCard(item, provider) { nav.navigate(Screen.Details(provider, item.url, item.name, item.posterUrl)) }
         }

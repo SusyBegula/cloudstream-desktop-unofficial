@@ -14,12 +14,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lagradost.cloudstream3.desktop.ui.theme.LocalTvMode
 
 /** Draw inside the bounds so a lazy row never clips the focused tile. */
 @Composable
-fun Modifier.tvFocus(): Modifier {
+fun Modifier.tvFocus(radius: Dp = 12.dp): Modifier {
     if (!LocalTvMode.current) return this
     var focused by remember { mutableStateOf(false) }
     val interaction = remember { MutableInteractionSource() }
@@ -32,7 +33,7 @@ fun Modifier.tvFocus(): Modifier {
             drawRoundRect(
                 Color.White.copy(alpha = alpha), Offset(inset, inset),
                 Size(size.width - 2 * inset, size.height - 2 * inset),
-                CornerRadius(10.dp.toPx()), style = Stroke(2 * inset),
+                CornerRadius((radius.toPx().coerceAtMost(size.minDimension / 2) - inset).coerceAtLeast(0f)), style = Stroke(2 * inset),
             )
         }
     }

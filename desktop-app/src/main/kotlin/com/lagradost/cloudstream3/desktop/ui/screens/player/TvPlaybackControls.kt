@@ -1,7 +1,7 @@
 package com.lagradost.cloudstream3.desktop.ui.screens.player
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -15,8 +15,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -108,16 +109,18 @@ internal fun TvPlaybackControls(
             controls.visible = false
         }
     }
-    Column(Modifier.fillMaxWidth().background(Color(0xFF101010)).padding(horizontal = 18.dp, vertical = 8.dp)) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().background(colors.background).padding(horizontal = 24.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.White)
-            Text(if (duration > 0) "${timeLabel(position)} / ${timeLabel(duration)}" else "Live", color = Color.LightGray)
+            Text(title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, color = colors.onBackground, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(if (duration > 0) "${timeLabel(position)} / ${timeLabel(duration)}" else "Live", color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
         }
         if (duration > 0) {
             Slider(
                 value = (position.toFloat() / duration).coerceIn(0f, 1f),
                 onValueChange = { controls.seekTo(it, duration) },
-                modifier = Modifier.fillMaxWidth().height(28.dp),
+                modifier = Modifier.fillMaxWidth().height(32.dp),
+                colors = SliderDefaults.colors(inactiveTrackColor = colors.surfaceVariant),
             )
         }
         val state = rememberLazyListState()
@@ -135,13 +138,16 @@ internal fun TvPlaybackControls(
                     PlaybackAction.SOURCE -> "Source ${source + 1}"
                     else -> action.label
                 }
+                val selected = index == controls.selected
+                val background by animateColorAsState(if (selected) colors.primary else colors.surface)
+                val foreground by animateColorAsState(if (selected) colors.onPrimary else colors.onSurface)
                 Column(
-                    Modifier.width(84.dp).border(2.dp, if (index == controls.selected) Color.White else Color.Transparent, RoundedCornerShape(10.dp))
-                        .clickable { controls.reveal(); controls.selected = index; perform(action) }.padding(vertical = 6.dp),
+                    Modifier.width(84.dp).clip(RoundedCornerShape(16.dp)).background(background)
+                        .clickable { controls.reveal(); controls.selected = index; perform(action) }.padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Icon(if (action == PlaybackAction.PLAY && !controls.paused) Icons.Default.Pause else action.icon, null, tint = Color.White)
-                    Text(label, style = MaterialTheme.typography.labelSmall, color = Color.White)
+                    Icon(if (action == PlaybackAction.PLAY && !controls.paused) Icons.Default.Pause else action.icon, null, tint = foreground)
+                    Text(label, style = MaterialTheme.typography.labelSmall, color = foreground)
                 }
             }
         }

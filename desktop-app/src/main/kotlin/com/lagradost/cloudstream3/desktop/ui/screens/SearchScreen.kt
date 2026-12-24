@@ -28,7 +28,9 @@ import androidx.compose.ui.unit.dp
 import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.desktop.ui.components.CategoryRowWithHeader
 import com.lagradost.cloudstream3.desktop.ui.components.PosterCard
-import com.lagradost.cloudstream3.desktop.ui.components.tvFocus
+import com.lagradost.cloudstream3.desktop.ui.components.TitleFilter
+import com.lagradost.cloudstream3.desktop.ui.components.TvEmptyIcon
+import com.lagradost.cloudstream3.desktop.ui.components.searchFieldColors
 import com.lagradost.cloudstream3.desktop.ui.navigation.NavController
 import com.lagradost.cloudstream3.desktop.ui.navigation.Screen
 import com.lagradost.cloudstream3.desktop.ui.screens.home.HomeViewModel
@@ -113,13 +115,14 @@ fun SearchScreen(navController: NavController, viewModel: HomeViewModel, gridSta
 
     val searchHeader = @Composable {
         Column(
-            Modifier.fillMaxWidth().background(
+            (if (tv) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().background(
                 Brush.verticalGradient(listOf(MaterialTheme.colorScheme.primary.copy(alpha = 0.07f), Color.Transparent)),
-            ).padding(top = 8.dp, bottom = 24.dp),
+            )).padding(top = 8.dp, bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            if (!tv) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (tv) Text("Search", Modifier.align(Alignment.Start), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(48.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 }
@@ -128,7 +131,7 @@ fun SearchScreen(navController: NavController, viewModel: HomeViewModel, gridSta
             OutlinedTextField(
                 value = query,
                 onValueChange = { viewModel.searchQuery.value = it },
-                modifier = (if (tv) Modifier.fillMaxWidth(.95f) else Modifier.widthIn(max = 672.dp).fillMaxWidth()).focusRequester(focusRequester),
+                modifier = (if (tv) Modifier.fillMaxWidth() else Modifier.widthIn(max = 672.dp).fillMaxWidth()).focusRequester(focusRequester),
                 placeholder = { Text("Search movies, TV shows and anime") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 trailingIcon = {
@@ -139,21 +142,22 @@ fun SearchScreen(navController: NavController, viewModel: HomeViewModel, gridSta
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(if (tv) 28.dp else 12.dp),
+                colors = searchFieldColors(),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { viewModel.search() }),
             )
             LaunchedEffect(Unit) { if (tv || query.isBlank()) focusRequester.requestFocus() }
-            Text(
+            if (!tv || providers.isNotEmpty()) Text(
                 if (global) "Searching all installed providers" else "Searching ${selectedProvider?.name ?: "your selected provider"}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (tv && types.size > 1) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(type == null, { type = null }, { Text("All") }, modifier = Modifier.tvFocus())
+                    TitleFilter("All", type == null) { type = null }
                     types.forEach { option ->
-                        FilterChip(type == option, { type = option }, { Text(option.name) }, modifier = Modifier.tvFocus())
+                        TitleFilter(option.name, type == option) { type = option }
                     }
                 }
             }
@@ -202,6 +206,7 @@ fun SearchScreen(navController: NavController, viewModel: HomeViewModel, gridSta
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                if (tv) TvEmptyIcon(Icons.Default.Search)
                 Text(
                     when {
                         providers.isEmpty() -> "Install a provider to search for titles."

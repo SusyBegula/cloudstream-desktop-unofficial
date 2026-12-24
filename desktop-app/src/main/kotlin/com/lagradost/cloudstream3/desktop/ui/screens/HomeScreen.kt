@@ -87,7 +87,7 @@ fun ComposeHomeScreen(
 
                     if (currentProvider.mainPage.size > 1) {
                         items(currentProvider.mainPage.size - 1) { index ->
-                            Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                            Box(modifier = Modifier.padding(horizontal = if (tv) 0.dp else 20.dp)) {
                                 HomeCategorySection(
                                     pageData = currentProvider.mainPage[index + 1],
                                     provider = currentProvider,

@@ -5,6 +5,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -25,10 +26,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.lagradost.cloudstream3.desktop.ui.TvProvider
+import com.lagradost.cloudstream3.desktop.ui.components.TitleFilter
 import com.lagradost.cloudstream3.desktop.ui.components.tvFocus
 import com.lagradost.cloudstream3.desktop.ui.navigation.NavController
 import com.lagradost.cloudstream3.desktop.ui.navigation.Screen
-import com.lagradost.cloudstream3.desktop.ui.screens.browse.BrowseCategory
+import com.lagradost.cloudstream3.desktop.ui.screens.details.displayTitle
+import com.lagradost.cloudstream3.desktop.ui.screens.details.runtimeLabel
 import com.lagradost.common.storage.DesktopDataStore
 import com.lagradost.common.storage.WatchList
 
@@ -37,41 +40,92 @@ internal fun TvHero(
     title: String,
     image: String?,
     meta: HeroMeta?,
+    page: Int,
+    count: Int,
     onFocus: (Boolean) -> Unit,
     move: (Int) -> Unit,
     open: () -> Unit,
 ) {
-    Box(
-        Modifier.fillMaxWidth().padding(horizontal = 10.dp).height(400.dp)
-            .clip(RoundedCornerShape(10.dp)).tvFocus().onFocusChanged { onFocus(it.isFocused) }
-            .onKeyEvent {
-                if (it.type != KeyEventType.KeyDown) false else when (it.key) {
-                    Key.DirectionRight -> { move(1); true }
-                    Key.DirectionLeft -> { move(-1); true }
-                    else -> false
+    val background = MaterialTheme.colorScheme.background
+    val accent = MaterialTheme.colorScheme.primary
+    val multiple = count > 1
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        val compact = maxWidth < 1010.dp
+        val height = (maxWidth * .40f).coerceIn(360.dp, 600.dp)
+        val showDots = maxWidth > 590.dp
+        val gutter = if (compact) 20.dp else 38.dp
+        Box(
+            Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(24.dp))
+                .tvFocus(24.dp).onFocusChanged { onFocus(it.hasFocus) }
+                .onKeyEvent {
+                    if (!multiple || it.type != KeyEventType.KeyDown) false else when (it.key) {
+                        Key.DirectionRight -> { move(1); true }
+                        Key.DirectionLeft -> { move(-1); true }
+                        else -> false
+                    }
+                }.clickable(onClick = open),
+        ) {
+            Crossfade(image, Modifier.fillMaxSize()) { url ->
+                AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }
+            Box(Modifier.fillMaxSize()
+                .background(Brush.horizontalGradient(0f to background.copy(alpha = .98f),
+                    .28f to background.copy(alpha = .72f), .75f to Color.Transparent))
+                .background(Brush.verticalGradient(0f to background.copy(alpha = .12f), .4f to Color.Transparent,
+                    .8f to background.copy(alpha = .48f), 1f to background)))
+            Column(
+                Modifier.align(Alignment.BottomStart).padding(gutter)
+                    .widthIn(max = 620.dp).fillMaxWidth(.85f),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text("FEATURED", color = accent, fontSize = 12.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                Text(displayTitle(title), color = Color.White, fontWeight = FontWeight.Bold,
+                    fontSize = if (compact) 32.sp else 46.sp, lineHeight = if (compact) 37.sp else 51.sp,
+                    letterSpacing = (-1).sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (meta != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        meta.score?.let {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Star, "Rating", Modifier.size(16.dp), tint = Color(0xFFFFD277))
+                                Text(" $it", fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        meta.year?.let { Text(it.toString()) }
+                        meta.duration?.takeIf { it > 0 }?.let { Text(runtimeLabel(it)) }
+                        Text(meta.tags.joinToString("  ·  "), color = Color(0xFFE4E5F0), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    meta.plot?.let { Text(it, color = Color(0xFFE0E2EC), fontSize = 15.sp, lineHeight = 22.sp,
+                        maxLines = if (compact) 2 else 3, overflow = TextOverflow.Ellipsis) }
+                    meta.cast?.takeIf { height > 435.dp }?.let {
+                        Text(it, color = Color(0xFFC5C8D7), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
-            }.clickable(onClick = open),
-    ) {
-        Crossfade(image, Modifier.fillMaxSize()) { url ->
-            AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        }
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x66000000), Color.Transparent, Color.Black))))
-        Column(Modifier.align(Alignment.BottomStart).padding(20.dp).fillMaxWidth(.83f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 25.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                meta?.score?.let { Text(it, Modifier.background(Color(0xFF22694F), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp), color = Color.White) }
-                meta?.year?.let { Text(it.toString(), color = Color.White) }
-                meta?.duration?.let { Text("$it min", color = Color.White) }
+                Spacer(Modifier.height(2.dp))
+                Row(Modifier.background(Color.White, CircleShape).padding(horizontal = 21.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Info, null, Modifier.size(19.dp), tint = background)
+                    Spacer(Modifier.width(8.dp))
+                    Text("More info", color = background, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                }
             }
-            meta?.plot?.let { Text(it, color = Color.White, fontSize = 15.sp, maxLines = 3, overflow = TextOverflow.Ellipsis) }
-            meta?.cast?.let { Text(it, color = Color.LightGray, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                meta?.tags?.forEach { Text(it, Modifier.background(Color(0x663F4148), RoundedCornerShape(16.dp)).padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium, maxLines = 1) }
+            if (multiple) Row(Modifier.align(Alignment.BottomEnd).padding(gutter),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (showDots) {
+                    repeat(count) { index ->
+                        Box(Modifier.height(5.dp).width(if (index == page) 22.dp else 5.dp)
+                            .background(if (index == page) accent else Color.White.copy(alpha = .45f), CircleShape))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                }
+                for (direction in listOf(-1, 1)) {
+                    IconButton(onClick = { move(direction) },
+                        colors = IconButtonDefaults.iconButtonColors(containerColor = Color(0x42FFFFFF)),
+                        modifier = Modifier.tvFocus(24.dp)) {
+                        if (direction < 0) Icon(Icons.Default.ChevronLeft, "Previous")
+                        else Icon(Icons.Default.ChevronRight, "Next")
+                    }
+                }
             }
-        }
-        Row(Modifier.align(Alignment.BottomEnd).padding(10.dp)) {
-            IconButton(onClick = { move(-1) }, modifier = Modifier.tvFocus()) { Icon(Icons.Default.ChevronLeft, "Previous") }
-            IconButton(onClick = { move(1) }, modifier = Modifier.tvFocus()) { Icon(Icons.Default.ChevronRight, "Next") }
         }
     }
 }
@@ -82,18 +136,26 @@ internal fun TvHomeBar(nav: NavController, home: HomeViewModel, reload: () -> Un
     val profile by DesktopDataStore.activeProfile.collectAsState()
     var profiles by remember { mutableStateOf(false) }
     var noTitles by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 10.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp)), verticalAlignment = Alignment.CenterVertically) {
-            TvProvider(home)
-            if (selected?.hasMainPage == true) IconButton(onClick = reload, modifier = Modifier.tvFocus()) { Icon(Icons.Default.Refresh, "Reload provider") }
-            if (selected != null) IconButton(onClick = { nav.navigate(Screen.Search) }, modifier = Modifier.tvFocus()) { Icon(Icons.Default.Search, "Search") }
+    Row(Modifier.fillMaxWidth().height(74.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Image(painterResource("logo_ui.png"), null, Modifier.size(52.dp))
+        Text("CloudStream", Modifier.weight(1f), fontSize = 21.sp, letterSpacing = (-.6).sp,
+            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.background(MaterialTheme.colorScheme.surface, CircleShape).padding(horizontal = 6.dp)) {
+                TvProvider(home)
+            }
+            if (selected?.hasMainPage == true) IconButton(onClick = reload, modifier = Modifier.tvFocus(24.dp)) { Icon(Icons.Default.Refresh, "Reload provider") }
+            if (selected != null) IconButton(onClick = { nav.navigate(Screen.Search) }, modifier = Modifier.tvFocus(24.dp)) { Icon(Icons.Default.Search, "Search") }
             if (selected?.hasMainPage == true) IconButton(onClick = {
                 selected?.let { provider ->
                     val title = randomTitle(provider)
                     if (title != null) nav.navigate(Screen.Details(provider, title.url, title.name, title.posterUrl)) else noTitles = true
                 }
-            }, modifier = Modifier.tvFocus()) { Icon(Icons.Default.PlayArrow, "Random title") }
-            IconButton(onClick = { profiles = true }, modifier = Modifier.tvFocus()) { Icon(Icons.Default.AccountCircle, "Switch profile, ${profile.name}") }
+            }, modifier = Modifier.tvFocus(24.dp)) { Icon(Icons.Default.Shuffle, "Random title") }
+            FilledIconButton(onClick = { profiles = true }, modifier = Modifier.tvFocus(24.dp),
+                colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.primary)) { Icon(Icons.Default.AccountCircle, "Switch profile, ${profile.name}") }
         }
     }
     if (profiles) ProfilesDialog { profiles = false }
@@ -145,9 +207,9 @@ internal fun TvSavedRow(nav: NavController, home: HomeViewModel) {
     Column(Modifier.padding(horizontal = 16.dp)) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             lists.forEach { list ->
-                FilterChip(selected == list, { selected = list }, { Text(list.label) }, modifier = Modifier.tvFocus())
+                TitleFilter(list.label, selected == list) { selected = list }
             }
-            if (favourites.isNotEmpty()) FilterChip(selected == null, { selected = null }, { Text("Favourites") }, modifier = Modifier.tvFocus())
+            if (favourites.isNotEmpty()) TitleFilter("Favourites", selected == null) { selected = null }
             TextButton(onClick = { nav.navigate(Screen.Library) }) { Text("Library") }
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -160,25 +222,6 @@ internal fun TvSavedRow(nav: NavController, home: HomeViewModel) {
                     Text(title.name, Modifier.padding(8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-        }
-    }
-}
-
-@Composable
-internal fun TvEmptyHome(nav: NavController, hasProviders: Boolean) {
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 10.dp).heightIn(min = 320.dp)
-            .background(Brush.verticalGradient(listOf(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.background)), RoundedCornerShape(10.dp))
-            .padding(20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
-    ) {
-        Image(painterResource("logo_ui.png"), null, Modifier.size(76.dp))
-        Text("CloudStream", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Text(if (hasProviders) "Choose a provider with a home page, or explore the catalog." else "Install a provider to stream titles, or browse the catalog first.")
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = { nav.navigate(Screen.Extensions) }, modifier = Modifier.tvFocus()) { Text(if (hasProviders) "Extensions" else "Install extensions") }
-            OutlinedButton(onClick = { nav.navigate(Screen.Catalog(BrowseCategory.MOVIES)) }, modifier = Modifier.tvFocus()) { Text("Explore catalog", color = Color.White) }
         }
     }
 }

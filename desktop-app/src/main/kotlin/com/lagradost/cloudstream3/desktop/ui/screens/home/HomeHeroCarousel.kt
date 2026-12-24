@@ -83,7 +83,7 @@ fun HomeHeroCarousel(items: List<SearchResponse>, provider: MainAPI?, onItemClic
         while (true) {
             delay(5000)
             if (tv) {
-                if (!focused) savedPage = (tvPage + 1) % displayItems.size
+                if (!focused) savedPage = (savedPage + 1) % displayItems.size
             } else if (!pagerState.isScrollInProgress) {
                 try {
                     pagerState.animateScrollToPage(
@@ -215,6 +215,8 @@ fun HomeHeroCarousel(items: List<SearchResponse>, provider: MainAPI?, onItemClic
             title = cleanHeroTitle(item.name),
             image = meta?.backdropUrl ?: provider?.fixUrlNull(item.posterUrl) ?: item.posterUrl,
             meta = meta,
+            page = tvPage,
+            count = displayItems.size,
             onFocus = { focused = it },
             move = { delta ->
                 savedPage = (tvPage + delta + displayItems.size) % displayItems.size

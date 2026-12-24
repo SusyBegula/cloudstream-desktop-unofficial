@@ -141,7 +141,7 @@ fun CategoryRowWithHeader(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = if (tv) 16.dp else 4.dp, top = if (tv) 8.dp else 20.dp, bottom = if (tv) 4.dp else 10.dp, end = 4.dp),
+                .padding(start = if (tv) 16.dp else 4.dp, top = 20.dp, bottom = 10.dp, end = if (tv) 16.dp else 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -150,7 +150,7 @@ fun CategoryRowWithHeader(
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = if (tv) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = DesktopUi.TextPrimary,
             )

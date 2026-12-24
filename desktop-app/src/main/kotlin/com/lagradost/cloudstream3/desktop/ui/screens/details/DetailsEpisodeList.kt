@@ -25,12 +25,15 @@ import coil3.compose.AsyncImage
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.desktop.ui.NextEpisodeData
 import com.lagradost.cloudstream3.desktop.ui.components.tvFocus
+import com.lagradost.cloudstream3.desktop.ui.theme.LocalTvMode
 import com.lagradost.common.storage.DesktopDataStore
 import com.lagradost.common.storage.WatchHistory
 import com.lagradost.player.impl.PlayerLinkHandler
 
 @Composable
 fun EpisodeCard(ep: Episode, isLatest: Boolean, history: WatchHistory?, provider: MainAPI, data: LoadResponse, onPlay: (LinksPanelRequest) -> Unit) {
+    val tv = LocalTvMode.current
+    val radius = if (tv) 18.dp else 12.dp
     val isDownloaded = remember(data.url, ep.data, DesktopDataStore.downloadUpdates.collectAsState().value) {
         com.lagradost.cloudstream3.desktop.download.FfmpegDownloadManager.isEpisodeDownloaded(data.url, ep.data)
     }
@@ -40,36 +43,37 @@ fun EpisodeCard(ep: Episode, isLatest: Boolean, history: WatchHistory?, provider
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
-            .tvFocus().clickable { navigateToPlay(provider, data, ep, onPlay) },
+            .padding(vertical = if (tv) 6.dp else 4.dp)
+            .tvFocus(radius).clickable { navigateToPlay(provider, data, ep, onPlay) },
+        shape = if (tv) RoundedCornerShape(radius) else CardDefaults.shape,
         colors = CardDefaults.cardColors(
-            containerColor = if (isLatest) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+            containerColor = when {
+                isLatest -> MaterialTheme.colorScheme.primaryContainer
+                tv -> MaterialTheme.colorScheme.surface
+                else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+            },
         ),
         border = if (isLatest) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(8.dp),
+            modifier = Modifier.fillMaxWidth().padding(if (tv) 12.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val thumbnail = if (tv) Modifier.fillMaxWidth(.27f).aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp))
+                else Modifier.size(224.dp, 126.dp).clip(RoundedCornerShape(8.dp))
             val epImg = provider.fixUrlNull(ep.posterUrl)
             if (epImg != null) {
                 AsyncImage(
                     model = epImg,
                     contentDescription = ep.name,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .width(224.dp)
-                        .height(126.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                    modifier = thumbnail
                         .background(Color.Black),
                 )
                 Spacer(modifier = Modifier.width(16.dp))
             } else {
                 Box(
-                    modifier = Modifier
-                        .width(224.dp)
-                        .height(126.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                    modifier = thumbnail
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center,
                 ) {

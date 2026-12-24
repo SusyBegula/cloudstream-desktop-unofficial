@@ -28,9 +28,11 @@ import com.lagradost.cloudstream3.desktop.ui.LocalVideoPlayer
 import com.lagradost.cloudstream3.desktop.ui.NextEpisodeData
 import com.lagradost.cloudstream3.desktop.ui.VideoLaunchData
 import com.lagradost.cloudstream3.desktop.ui.components.DesktopUi
+import com.lagradost.cloudstream3.desktop.ui.components.TvEmptyIcon
 import com.lagradost.cloudstream3.desktop.ui.components.tvFocus
 import com.lagradost.cloudstream3.desktop.ui.navigation.NavController
 import com.lagradost.cloudstream3.desktop.ui.navigation.Screen
+import com.lagradost.cloudstream3.desktop.ui.theme.LocalTvMode
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.Qualities
@@ -48,6 +50,7 @@ import java.util.Locale
 fun ComposeDownloadsScreen(navController: NavController) {
     val coroutineScope = rememberCoroutineScope()
     val playVideo = LocalVideoPlayer.current
+    val tv = LocalTvMode.current
 
     val activeDownloads by FfmpegDownloadManager.downloadsFlow.collectAsState()
     val inProgress = activeDownloads.filter { it.status == DownloadStatus.Downloading || it.status == DownloadStatus.Queued }
@@ -81,7 +84,7 @@ fun ComposeDownloadsScreen(navController: NavController) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = 16.dp),
+            .padding(horizontal = if (tv) 0.dp else 24.dp, vertical = if (tv) 4.dp else 16.dp),
     ) {
         // Header Row
         Row(
@@ -97,7 +100,7 @@ fun ComposeDownloadsScreen(navController: NavController) {
                     color = DesktopUi.TextPrimary,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(
+                if (!tv || downloadedItems.isNotEmpty() || inProgress.isNotEmpty()) Text(
                     if (downloadedItems.isEmpty() && inProgress.isEmpty()) {
                         "No downloads yet · Saved media will appear here for offline viewing"
                     } else {
@@ -118,7 +121,7 @@ fun ComposeDownloadsScreen(navController: NavController) {
                             }
                         } catch (_: Exception) {}
                     },
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(if (tv) 24.dp else 10.dp),
                 ) {
                     Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
@@ -135,7 +138,8 @@ fun ComposeDownloadsScreen(navController: NavController) {
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Surface(
+                    if (tv) TvEmptyIcon(Icons.Default.Download)
+                    else Surface(
                         modifier = Modifier.size(80.dp),
                         shape = RoundedCornerShape(20.dp),
                         color = DesktopUi.SurfaceElevated,
@@ -149,9 +153,9 @@ fun ComposeDownloadsScreen(navController: NavController) {
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(20.dp))
+                    if (!tv) Spacer(modifier = Modifier.height(20.dp))
                     Text(
-                        "No Downloaded Content",
+                        if (tv) "No downloads yet" else "No Downloaded Content",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = DesktopUi.TextPrimary,
@@ -166,10 +170,10 @@ fun ComposeDownloadsScreen(navController: NavController) {
                     Button(
                         onClick = { navController.navigate(Screen.Home) },
                         modifier = Modifier.tvFocus(),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(if (tv) 24.dp else 10.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = DesktopUi.Accent),
                     ) {
-                        Text("Browse Shows")
+                        Text(if (tv) "Browse titles" else "Browse Shows")
                     }
                 }
             }

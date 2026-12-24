@@ -59,3 +59,7 @@ internal fun runtimeLabel(minutes: Int): String = when {
     minutes % 60 == 0 -> "${minutes / 60}h"
     else -> "${minutes / 60}h ${minutes % 60}m"
 }
+
+// Keep a long subtitle together when the title artwork is unavailable.
+internal fun displayTitle(name: String): String =
+    if (name.length >= 20) name.replaceFirst(": ", ":\n") else name

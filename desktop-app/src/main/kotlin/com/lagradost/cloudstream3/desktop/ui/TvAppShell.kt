@@ -1,16 +1,21 @@
 package com.lagradost.cloudstream3.desktop.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -21,7 +26,6 @@ import androidx.compose.ui.unit.dp
 import com.lagradost.cloudstream3.desktop.download.DownloadStatus
 import com.lagradost.cloudstream3.desktop.download.FfmpegDownloadManager
 import com.lagradost.cloudstream3.desktop.repo.DesktopRepositoryManager
-import com.lagradost.cloudstream3.desktop.ui.components.tvFocus
 import com.lagradost.cloudstream3.desktop.ui.navigation.NavController
 import com.lagradost.cloudstream3.desktop.ui.navigation.Screen
 import com.lagradost.cloudstream3.desktop.ui.screens.browse.BrowseCategory
@@ -34,11 +38,11 @@ import com.lagradost.cloudstream3.desktop.updater.AppUpdateNotificationBanner
 internal data class RailItem(val label: String, val icon: ImageVector, val target: Screen)
 
 internal val tvRail = listOf(
-    RailItem("Home", Icons.Default.Home, Screen.Home),
-    RailItem("Search", Icons.Default.Search, Screen.Search),
-    RailItem("Library", Icons.Default.VideoLibrary, Screen.Library),
-    RailItem("Downloads", Icons.Default.Download, Screen.Downloads),
-    RailItem("Settings", Icons.Default.Settings, Screen.Settings),
+    RailItem("Home", Icons.Outlined.Home, Screen.Home),
+    RailItem("Search", Icons.Outlined.Search, Screen.Search),
+    RailItem("Library", Icons.Outlined.VideoLibrary, Screen.Library),
+    RailItem("Downloads", Icons.Outlined.Download, Screen.Downloads),
+    RailItem("Settings", Icons.Outlined.Settings, Screen.Settings),
 )
 
 internal val desktopShortcuts = listOf(
@@ -91,7 +95,7 @@ internal fun TvAppShell(nav: NavController, home: HomeViewModel, content: @Compo
                 }
             },
         ) {
-            Column(Modifier.fillMaxSize().padding(start = if (details) 0.dp else 62.dp)) {
+            Column(Modifier.fillMaxSize().padding(start = if (details) 0.dp else 80.dp)) {
                 AppUpdateNotificationBanner()
                 if (current is Screen.Catalog || current == Screen.Browse || current == Screen.Search) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), horizontalArrangement = Arrangement.End) {
@@ -100,17 +104,20 @@ internal fun TvAppShell(nav: NavController, home: HomeViewModel, content: @Compo
                 }
                 Box(
                     Modifier.weight(1f).fillMaxWidth()
-                        .padding(if (full) 0.dp else 16.dp)
+                        .padding(if (full) 0.dp else 24.dp)
                         .focusGroup(),
                 ) { content() }
             }
             if (details) {
                 TvDetailsBack(nav::goBack)
             } else Column(
-                Modifier.width(62.dp).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceVariant)
+                Modifier.align(Alignment.CenterStart).padding(start = 14.dp, top = 8.dp, bottom = 8.dp)
+                    .width(60.dp).clip(RoundedCornerShape(30.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, Color.White.copy(alpha = .07f), RoundedCornerShape(30.dp))
                     .onFocusChanged { railFocused = it.hasFocus }.focusGroup()
-                    .verticalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 7.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (nav.canGoBack()) {
                     RailButton("Back", Icons.AutoMirrored.Filled.ArrowBack, false, 0, back, null, buttons.getValue(Screen.Home), nav::goBack)
@@ -166,14 +173,30 @@ private fun RailButton(
     next: FocusRequester?,
     click: () -> Unit,
 ) {
+    var focused by remember { mutableStateOf(false) }
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val colors = MaterialTheme.colorScheme
+    val background by animateColorAsState(when {
+        focused -> colors.primary
+        selected -> colors.secondaryContainer
+        hovered -> colors.surfaceVariant
+        else -> Color.Transparent
+    })
+    val tint by animateColorAsState(when {
+        focused -> colors.onPrimary
+        selected -> colors.primary
+        hovered -> colors.onSurface
+        else -> colors.onSurfaceVariant
+    })
     TooltipBox(
         positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
         tooltip = { PlainTooltip { Text(label) } },
         state = rememberTooltipState(),
     ) {
         Row(
-            Modifier.fillMaxWidth().height(44.dp)
-                .focusRequester(requester).tvFocus()
+            Modifier.size(46.dp).clip(RoundedCornerShape(23.dp)).background(background)
+                .focusRequester(requester).onFocusChanged { focused = it.isFocused }
                 .onPreviewKeyEvent { event ->
                     when (event.key) {
                         Key.DirectionDown, Key.DirectionUp -> {
@@ -189,12 +212,10 @@ private fun RailButton(
                         else -> false
                     }
                 }
-                .padding(4.dp).background(if (selected) Color(0xFFE9EAEE) else Color.Transparent, RoundedCornerShape(24.dp))
-                .selectable(selected, role = Role.Tab, onClick = click),
+                .selectable(selected, interactionSource = interaction, indication = null, role = Role.Tab, onClick = click),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val tint = if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.White
-            Box(Modifier.width(50.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 BadgedBox(badge = { if (count > 0) Badge { Text(count.toString()) } }) {
                     Icon(icon, label, tint = tint)
                 }

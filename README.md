@@ -14,6 +14,7 @@
 The desktop client opens in TV mode. Use **Settings → Appearance → Android TV layout** to switch between the TV rail and the desktop header. The selection is saved on this device.
 
 - **Navigation** — Use the arrow keys, Enter and Escape or a remote that sends those keys. Mouse controls are also available.
+- **Home** — Choose a provider for featured titles and poster rows. Use Left and Right on the featured title to browse, then press Enter for details. With no home page available, use the Explore shortcuts or install an extension.
 - **Desktop features** — Open **⋯** below Settings for Movies, TV shows, Anime, Browser and Extensions. The provider selector on Home, Search and catalog pages changes the current source.
 - **Title details** — Select the synopsis to expand it. Scroll down for episodes, provider search, cast and recommendations when available. **Share** copies the public TMDB link or, if unavailable, the title.
 - **Library** — Choose **+** on the details page to add a favourite or set a watch status. Use the check mark to change a saved title. The profile button on Home and **Settings → Appearance** switch between local viewers. The Default profile retains existing bookmarks and history. Downloads, extensions and settings are shared.

@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SortByAlpha
+import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -28,6 +29,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.lagradost.cloudstream3.APIHolder
+import com.lagradost.cloudstream3.desktop.ui.components.TitleFilter
+import com.lagradost.cloudstream3.desktop.ui.components.TvEmptyIcon
+import com.lagradost.cloudstream3.desktop.ui.components.searchFieldColors
 import com.lagradost.cloudstream3.desktop.ui.components.tvFocus
 import com.lagradost.cloudstream3.desktop.ui.navigation.NavController
 import com.lagradost.cloudstream3.desktop.ui.navigation.Screen
@@ -59,15 +63,18 @@ fun ComposeLibraryScreen(navController: NavController) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(if (tv) "Library" else "Favourites", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            if (tv) Spacer(Modifier.weight(.9f))
             OutlinedTextField(query, { query = it }, Modifier.weight(1f), singleLine = true,
+                shape = if (tv) RoundedCornerShape(28.dp) else OutlinedTextFieldDefaults.shape,
+                colors = searchFieldColors(),
                 leadingIcon = { Icon(Icons.Default.Search, null) }, placeholder = { Text("Search library") })
             IconToggleButton(alphabetical, { alphabetical = it }, Modifier.tvFocus()) { Icon(Icons.Default.SortByAlpha, "Sort by title") }
             IconButton(onClick = { titles.randomOrNull()?.let(::open) }, enabled = titles.isNotEmpty(), modifier = Modifier.tvFocus()) { Icon(Icons.Default.Shuffle, "Random title") }
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(list == null, { list = null }, { Text("Favourites") }, modifier = Modifier.tvFocus())
+            TitleFilter("Favourites", list == null) { list = null }
             WatchList.entries.forEach { status ->
-                FilterChip(list == status, { list = status }, { Text(status.label) }, modifier = Modifier.tvFocus())
+                TitleFilter(status.label, list == status) { list = status }
             }
         }
         Box(modifier = Modifier.weight(1f)) {
@@ -77,22 +84,28 @@ fun ComposeLibraryScreen(navController: NavController) {
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    if (tv) TvEmptyIcon(if (query.isNotBlank()) Icons.Default.Search else Icons.Outlined.Bookmarks)
                     Text(
                         if (query.isNotBlank()) "No matches" else if (list == null) "No favourites yet" else "This list is empty",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        color = if (tv) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        if (!tv && list == null) "Use the heart on a title’s details page to save it here."
-                        else "Choose + on the TV details page to add a title.",
+                        if (tv && query.isNotBlank()) "Try another title or clear your search."
+                        else if (!tv && list == null) "Use the heart on a title’s details page to save it here."
+                        else if (tv) "Open a title and select + to save it here."
+                        else "Select + on the TV details page to save a title here.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                     )
                     Spacer(modifier = Modifier.height(24.dp))
-                    Button(onClick = { navController.navigate(Screen.Catalog(BrowseCategory.MOVIES)) }) {
-                        Text("Explore titles")
+                    Button(onClick = {
+                        if (tv && query.isNotBlank()) query = ""
+                        else navController.navigate(Screen.Catalog(BrowseCategory.MOVIES))
+                    }, modifier = Modifier.tvFocus(24.dp)) {
+                        Text(if (tv && query.isNotBlank()) "Clear search" else "Explore titles")
                     }
                 }
             } else {

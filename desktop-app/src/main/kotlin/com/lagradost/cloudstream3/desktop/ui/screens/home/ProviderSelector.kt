@@ -31,7 +31,7 @@ fun ProviderSelector(
             onClick = { expanded = true },
             colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
             contentPadding = PaddingValues(horizontal = 8.dp),
-            modifier = Modifier.widthIn(max = 166.dp).tvFocus(),
+            modifier = Modifier.widthIn(max = 166.dp).tvFocus(24.dp),
         ) {
             if (selectedIcon != null) {
                 AsyncImage(selectedIcon, contentDescription = null, modifier = Modifier.size(20.dp).clip(CircleShape).background(Color.White))

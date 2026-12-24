@@ -2,6 +2,7 @@
 
 package com.lagradost.cloudstream3.desktop.ui
 
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -15,9 +16,11 @@ import com.lagradost.cloudstream3.desktop.ui.components.LocalDesktopTheme
 import com.lagradost.cloudstream3.desktop.ui.navigation.NavController
 import com.lagradost.cloudstream3.desktop.ui.navigation.Screen
 import com.lagradost.cloudstream3.desktop.ui.screens.ComposeDownloadsScreen
+import com.lagradost.cloudstream3.desktop.ui.screens.ComposeExtensionScreen
 import com.lagradost.cloudstream3.desktop.ui.screens.ComposeHomeScreen
 import com.lagradost.cloudstream3.desktop.ui.screens.ComposeLibraryScreen
 import com.lagradost.cloudstream3.desktop.ui.screens.DetailsContent
+import com.lagradost.cloudstream3.desktop.ui.screens.SearchScreen
 import com.lagradost.cloudstream3.desktop.ui.screens.browse.BrowseCategory
 import com.lagradost.cloudstream3.desktop.ui.screens.details.TitleInfo
 import com.lagradost.cloudstream3.desktop.ui.screens.home.HeroCache
@@ -35,9 +38,9 @@ import com.lagradost.cloudstream3.desktop.ui.theme.televisionScheme
 import com.lagradost.cloudstream3.newMovieLoadResponse
 import com.lagradost.cloudstream3.newMovieSearchResponse
 import com.lagradost.common.storage.*
-import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.*
+import kotlinx.coroutines.runBlocking
 
 class TvNavigationTest {
     @Test
@@ -138,7 +141,11 @@ class TvNavigationTest {
             assertTrue(played, "Play should have initial focus")
             scene.sendKeyEvent(KeyEvent(Key.Escape, KeyEventType.KeyDown))
             assertEquals(Screen.Home, nav.currentScreen)
-            scene.setContent { TvPlaybackControls(controls, movie.name, 720, 5640, 0) {} }
+            scene.setContent {
+                MaterialTheme(colorScheme = televisionScheme(televisionColors())) {
+                    TvPlaybackControls(controls, movie.name, 720, 5640, 0) {}
+                }
+            }
             scene.render(400_000_000L).close()
             scene.render(600_000_000L).use { image -> File("build/tv-controls.png").writeBytes(image.encodeToData()!!.bytes) }
         } finally {
@@ -191,6 +198,32 @@ class TvNavigationTest {
     }
 
     @Test
+    fun compactWelcomeScreenOpensExtensionsFromKeyboard() {
+        val nav = NavController()
+        val scene = ImageComposeScene(820, 540) {
+            val scope = rememberCoroutineScope()
+            val home = remember { HomeViewModel(scope) }
+            val theme = televisionColors()
+            CompositionLocalProvider(LocalTvMode provides true, LocalDesktopTheme provides theme) {
+                MaterialTheme(colorScheme = televisionScheme(theme)) {
+                    TvAppShell(nav, home) { ComposeHomeScreen(nav, home) }
+                }
+            }
+        }
+        try {
+            repeat(5) { scene.render(it * 100_000_000L).close() }
+            scene.render(500_000_000L).use { File("build/tv-compact.png").writeBytes(it.encodeToData()!!.bytes) }
+            for (key in listOf(Key.DirectionRight, Key.Enter)) {
+                scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyDown))
+                scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyUp))
+            }
+            assertEquals(Screen.Extensions, nav.currentScreen)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
     fun keyboardOpensLibraryAndReturnsHome() {
         val nav = NavController()
         val scene = ImageComposeScene(1100, 650) {
@@ -202,6 +235,8 @@ class TvNavigationTest {
                     TvAppShell(nav, home) {
                         when (nav.currentScreen) {
                             Screen.Home -> ComposeHomeScreen(nav, home)
+                            Screen.Search -> SearchScreen(nav, home, rememberLazyGridState())
+                            Screen.Extensions -> ComposeExtensionScreen(nav)
                             Screen.Library -> ComposeLibraryScreen(nav)
                             Screen.Settings -> ComposeSettingsScreen(nav)
                             Screen.Downloads -> ComposeDownloadsScreen(nav)
@@ -225,6 +260,16 @@ class TvNavigationTest {
         }
         try {
             render("tv-home")
+            press(Key.DirectionDown)
+            press(Key.Enter)
+            assertEquals(Screen.Search, nav.currentScreen)
+            render("tv-search")
+            press(Key.Escape)
+            assertEquals(Screen.Home, nav.currentScreen)
+            nav.navigate(Screen.Extensions)
+            render("tv-extensions")
+            press(Key.Escape)
+            assertEquals(Screen.Home, nav.currentScreen)
             press(Key.DirectionDown)
             press(Key.DirectionDown)
             press(Key.Enter)

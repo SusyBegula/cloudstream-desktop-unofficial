@@ -12,6 +12,7 @@ import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.desktop.ui.components.CategoryRowWithHeader
 import com.lagradost.cloudstream3.desktop.ui.components.DesktopUi
 import com.lagradost.cloudstream3.desktop.ui.components.WatchHistoryCard
+import com.lagradost.cloudstream3.desktop.ui.theme.LocalTvMode
 import com.lagradost.common.storage.WatchHistory
 
 @Composable
@@ -24,7 +25,8 @@ fun HomeHistoryRow(
 ) {
     if (historyList.isEmpty()) return
 
-    Column(modifier = Modifier.padding(start = 20.dp, top = 16.dp, end = 20.dp)) {
+    val tv = LocalTvMode.current
+    Column(modifier = if (tv) Modifier else Modifier.padding(start = 20.dp, top = 16.dp, end = 20.dp)) {
         CategoryRowWithHeader(
             title = "Continue Watching",
             itemCount = historyList.size,

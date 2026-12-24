@@ -3,6 +3,8 @@ package com.lagradost.cloudstream3.desktop.ui.screens.settings
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.runtime.*
@@ -38,26 +40,37 @@ fun ComposeSettingsScreen(navController: NavController, onErrorLogs: () -> Unit 
         }
     }
     if (LocalTvMode.current) {
-        Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+        Row(Modifier.fillMaxSize().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             Column(Modifier.fillMaxWidth(.26f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Settings", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(2.dp))
                 SettingsTab.entries.forEach { tab ->
+                    val icon = when (tab) {
+                        SettingsTab.PLAYER -> Icons.Outlined.PlayCircle
+                        SettingsTab.APPEARANCE -> Icons.Outlined.Palette
+                        SettingsTab.NETWORK -> Icons.Outlined.Wifi
+                        SettingsTab.ADVANCED -> Icons.Outlined.Tune
+                        SettingsTab.ABOUT -> Icons.Outlined.Info
+                    }
                     NavigationDrawerItem(
                         label = { Text(tab.title) },
+                        icon = { Icon(icon, null, Modifier.size(21.dp)) },
                         selected = selectedTab == tab,
                         onClick = { selectedTab = tab },
-                        modifier = Modifier.tvFocus(),
+                        modifier = Modifier.tvFocus(28.dp),
                     )
                 }
+                HorizontalDivider(Modifier.padding(vertical = 6.dp))
                 NavigationDrawerItem(
                     label = { Text("Extensions") },
+                    icon = { Icon(Icons.Outlined.Extension, null, Modifier.size(21.dp)) },
                     selected = false,
                     onClick = { navController.navigate(Screen.Extensions) },
-                    modifier = Modifier.tvFocus(),
+                    modifier = Modifier.tvFocus(28.dp),
                 )
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(selectedTab.title, style = MaterialTheme.typography.headlineSmall)
+                Text(selectedTab.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                 settingsContent()
             }
         }

@@ -33,6 +33,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.desktop.ui.components.DesktopUi
 import com.lagradost.cloudstream3.desktop.ui.components.PaginationControls
+import com.lagradost.cloudstream3.desktop.ui.components.searchFieldColors
 import com.lagradost.cloudstream3.desktop.ui.components.tvFocus
 import com.lagradost.cloudstream3.desktop.ui.navigation.NavController
 import com.lagradost.cloudstream3.desktop.ui.screens.details.*
@@ -818,7 +819,8 @@ private fun EpisodeToolbar(
                         }
                     }
                 },
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(if (LocalTvMode.current) 26.dp else 8.dp),
+                colors = searchFieldColors(),
                 textStyle = MaterialTheme.typography.bodyMedium,
             )
             LaunchedEffect(isSearchActive) { if (isSearchActive) searchFocusRequester.requestFocus() }
