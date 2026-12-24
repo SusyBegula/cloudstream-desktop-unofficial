@@ -85,7 +85,8 @@ fun ComposeLibraryScreen(navController: NavController) {
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        if (list == null) "Use the heart on a title’s details page to save it here." else "Choose Bookmark on the TV details page to add a title.",
+                        if (!tv && list == null) "Use the heart on a title’s details page to save it here."
+                        else "Choose + on the TV details page to add a title.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                     )

@@ -15,7 +15,8 @@ The desktop client opens in TV mode. Use **Settings → Appearance → Android T
 
 - **Navigation** — Use the arrow keys, Enter and Escape or a remote that sends those keys. Mouse controls are also available.
 - **Desktop features** — Open **⋯** below Settings for Movies, TV shows, Anime, Browser and Extensions. The provider selector on Home, Search and catalog pages changes the current source.
-- **Library** — Choose **Bookmark** on a TV details page to assign a watch status. Favourites are independent. The profile button on Home and **Settings → Appearance** switch between local viewers. The Default profile retains existing bookmarks and history. Downloads, extensions and settings are shared.
+- **Title details** — Select the synopsis to expand it. Scroll down for episodes, provider search, cast and recommendations when available. **Share** copies the public TMDB link or, if unavailable, the title.
+- **Library** — Choose **+** on the details page to add a favourite or set a watch status. Use the check mark to change a saved title. The profile button on Home and **Settings → Appearance** switch between local viewers. The Default profile retains existing bookmarks and history. Downloads, extensions and settings are shared.
 - **Playback** — Use Up to show controls, Left and Right to choose an action, and Enter to activate it. Escape hides controls first, then exits playback. Source cycles through available links at the current position. Desktop mode keeps the native MPV controls.
 
 The TV layout uses Compose Desktop and libmpv. Android system features such as Watch Next launcher integration and Android voice search are unavailable. Local profiles do not sign in to external tracking services.

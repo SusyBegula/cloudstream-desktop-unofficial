@@ -55,6 +55,7 @@ fun ComposeDetailsScreen(navController: NavController, provider: MainAPI, url: S
     val activeLinkData by viewModel.activeLinkData.collectAsState()
     val isPanelOpen by viewModel.isPanelOpen.collectAsState()
     val enrichmentTrigger by viewModel.enrichmentTrigger.collectAsState()
+    val titleInfo by viewModel.titleInfo.collectAsState()
 
     Surface(modifier = Modifier.fillMaxSize(), color = if (LocalTvMode.current) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.surface) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -68,7 +69,7 @@ fun ComposeDetailsScreen(navController: NavController, provider: MainAPI, url: S
                     }
                 }
             } else if (response != null) {
-                DetailsContent(navController, provider, response!!, enrichmentTrigger, isLoading = false, onPlay = viewModel::openLinksPanel, onEnrichEpisodes = viewModel::enrichVisibleEpisodes)
+                DetailsContent(navController, provider, response!!, enrichmentTrigger, titleInfo = titleInfo, isLoading = false, onPlay = viewModel::openLinksPanel, onEnrichEpisodes = viewModel::enrichVisibleEpisodes)
             } else {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -144,6 +145,7 @@ fun DetailsContent(
     isLoading: Boolean = false,
     onPlay: (LinksPanelRequest) -> Unit,
     onEnrichEpisodes: (List<Episode>) -> Unit = {},
+    titleInfo: TitleInfo = TitleInfo(),
 ) {
     val scrollState = androidx.compose.foundation.lazy.rememberLazyListState()
     val hazeState = remember { HazeState() }
@@ -273,7 +275,8 @@ fun DetailsContent(
 
     val tv = LocalTvMode.current
     val episodesFocus = remember { FocusRequester() }
-    Box(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val viewport = maxHeight
         LazyColumn(state = scrollState, modifier = Modifier.fillMaxSize()) {
             item {
                 if (tv) {
@@ -284,7 +287,7 @@ fun DetailsContent(
                         else -> allEpisodes.find { it.data == latestHistory?.episodeId } ?: allEpisodes.firstOrNull()
                     }
                     TvDetails(
-                        navController, provider, data,
+                        provider, data, titleInfo, viewport,
                         resume = latestHistory != null && PlayerLinkHandler.resumeStartSeconds(latestHistory.position, latestHistory.duration) > 0 &&
                             (latestHistory.episodeId == start?.data || data is MovieLoadResponse),
                         loading = isLoading,
@@ -664,7 +667,10 @@ fun DetailsContent(
                     }
                 }
             }
-            if (tv && !isLoading) item { TvRecommendations(navController, provider, data) }
+            if (tv && !isLoading) {
+                item { TvTitleExtras(navController, provider, data) }
+                item { TvRecommendations(navController, provider, data) }
+            }
             item {
                 Spacer(modifier = Modifier.height(32.dp))
             }

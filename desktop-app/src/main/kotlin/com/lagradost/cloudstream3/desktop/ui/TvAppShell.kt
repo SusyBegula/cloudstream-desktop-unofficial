@@ -25,6 +25,7 @@ import com.lagradost.cloudstream3.desktop.ui.components.tvFocus
 import com.lagradost.cloudstream3.desktop.ui.navigation.NavController
 import com.lagradost.cloudstream3.desktop.ui.navigation.Screen
 import com.lagradost.cloudstream3.desktop.ui.screens.browse.BrowseCategory
+import com.lagradost.cloudstream3.desktop.ui.screens.details.TvDetailsBack
 import com.lagradost.cloudstream3.desktop.ui.screens.home.HomeViewModel
 import com.lagradost.cloudstream3.desktop.ui.screens.home.ProviderSelector
 import com.lagradost.cloudstream3.desktop.updater.AppUpdateDialog
@@ -63,10 +64,11 @@ internal fun TvAppShell(nav: NavController, home: HomeViewModel, content: @Compo
     var railFocused by remember { mutableStateOf(false) }
     val downloads by FfmpegDownloadManager.downloadsFlow.collectAsState()
     val repos by DesktopRepositoryManager.savedRepositories.collectAsState()
-    val full = current == Screen.Home || current is Screen.Details
+    val details = current is Screen.Details
+    val full = current == Screen.Home || details
     LaunchedEffect(current) {
         withFrameNanos { }
-        if (current != Screen.Search && current !is Screen.Details) rail.requestFocus()
+        if (current != Screen.Search && !details) rail.requestFocus()
     }
     CompositionLocalProvider(LocalAppHeaderHeight provides 0.dp, LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
         Box(
@@ -74,10 +76,10 @@ internal fun TvAppShell(nav: NavController, home: HomeViewModel, content: @Compo
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 when (event.key) {
                     Key.Escape, Key.Back -> {
-                        if (nav.canGoBack()) nav.goBack() else rail.requestFocus()
+                        if (details || nav.canGoBack()) nav.goBack() else rail.requestFocus()
                         true
                     }
-                    Key.DirectionLeft -> if (!railFocused) {
+                    Key.DirectionLeft -> if (!details && !railFocused) {
                         if (!focus.moveFocus(FocusDirection.Left)) rail.requestFocus()
                         true
                     } else false
@@ -89,7 +91,7 @@ internal fun TvAppShell(nav: NavController, home: HomeViewModel, content: @Compo
                 }
             },
         ) {
-            Column(Modifier.fillMaxSize().padding(start = 62.dp)) {
+            Column(Modifier.fillMaxSize().padding(start = if (details) 0.dp else 62.dp)) {
                 AppUpdateNotificationBanner()
                 if (current is Screen.Catalog || current == Screen.Browse || current == Screen.Search) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), horizontalArrangement = Arrangement.End) {
@@ -102,7 +104,9 @@ internal fun TvAppShell(nav: NavController, home: HomeViewModel, content: @Compo
                         .focusGroup(),
                 ) { content() }
             }
-            Column(
+            if (details) {
+                TvDetailsBack(nav::goBack)
+            } else Column(
                 Modifier.width(62.dp).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceVariant)
                     .onFocusChanged { railFocused = it.hasFocus }.focusGroup()
                     .verticalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 10.dp),

@@ -9,6 +9,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.input.key.*
 import com.lagradost.cloudstream3.MainAPI
+import com.lagradost.cloudstream3.Score
 import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.desktop.ui.components.LocalDesktopTheme
 import com.lagradost.cloudstream3.desktop.ui.navigation.NavController
@@ -18,6 +19,7 @@ import com.lagradost.cloudstream3.desktop.ui.screens.ComposeHomeScreen
 import com.lagradost.cloudstream3.desktop.ui.screens.ComposeLibraryScreen
 import com.lagradost.cloudstream3.desktop.ui.screens.DetailsContent
 import com.lagradost.cloudstream3.desktop.ui.screens.browse.BrowseCategory
+import com.lagradost.cloudstream3.desktop.ui.screens.details.TitleInfo
 import com.lagradost.cloudstream3.desktop.ui.screens.home.HeroCache
 import com.lagradost.cloudstream3.desktop.ui.screens.home.HeroMeta
 import com.lagradost.cloudstream3.desktop.ui.screens.home.HomeHeroCarousel
@@ -106,18 +108,23 @@ class TvNavigationTest {
             provider.newMovieLoadResponse("The Crossing", "https://example.org/movie", TvType.Movie, "media") {
                 year = 2024
                 duration = 94
+                score = Score.from10(7.6)
                 tags = listOf("Adventure", "Drama")
                 plot = "A small crew takes the long way home."
             }
         }
-        val nav = NavController()
+        val nav = NavController().apply { navigate(Screen.Details(provider, movie.url)) }
         val controls = TvPlaybackState(true, true)
+        var played = false
         val scene = ImageComposeScene(1280, 720) {
+            val scope = rememberCoroutineScope()
+            val home = remember { HomeViewModel(scope) }
             val theme = televisionColors()
             CompositionLocalProvider(LocalTvMode provides true, LocalDesktopTheme provides theme) {
                 MaterialTheme(colorScheme = televisionScheme(theme)) {
-                    androidx.compose.material3.Surface {
-                        DetailsContent(nav, provider, movie, 0, onPlay = {})
+                    TvAppShell(nav, home) {
+                        DetailsContent(nav, provider, movie, 0, onPlay = { played = true },
+                            titleInfo = TitleInfo(certification = "PG", directors = "Sam Lee"))
                     }
                 }
             }
@@ -125,6 +132,12 @@ class TvNavigationTest {
         try {
             scene.render(0L).close()
             scene.render(300_000_000L).use { image -> File("build/tv-details.png").writeBytes(image.encodeToData()!!.bytes) }
+            scene.sendKeyEvent(KeyEvent(Key.Enter, KeyEventType.KeyDown))
+            scene.sendKeyEvent(KeyEvent(Key.Enter, KeyEventType.KeyUp))
+            scene.render(350_000_000L).close()
+            assertTrue(played, "Play should have initial focus")
+            scene.sendKeyEvent(KeyEvent(Key.Escape, KeyEventType.KeyDown))
+            assertEquals(Screen.Home, nav.currentScreen)
             scene.setContent { TvPlaybackControls(controls, movie.name, 720, 5640, 0) {} }
             scene.render(400_000_000L).close()
             scene.render(600_000_000L).use { image -> File("build/tv-controls.png").writeBytes(image.encodeToData()!!.bytes) }
