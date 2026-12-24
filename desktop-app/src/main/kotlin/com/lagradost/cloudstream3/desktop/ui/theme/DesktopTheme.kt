@@ -8,6 +8,18 @@ import com.lagradost.cloudstream3.desktop.ui.components.DesktopThemeColors
 import com.lagradost.cloudstream3.desktop.ui.components.darkDesktopColors
 import com.lagradost.cloudstream3.desktop.ui.components.lightDesktopColors
 
+internal fun televisionColors(): DesktopThemeColors = darkDesktopColors(Color(0xFF3D50FA), amoled = false)
+
+internal fun televisionScheme(colors: DesktopThemeColors): ColorScheme =
+    buildColorScheme(colors.Accent, colors, isLightMode = false).copy(
+        secondaryContainer = Color(0xFF41434A),
+        onSecondaryContainer = colors.TextPrimary,
+        primaryContainer = Color(0xFF273268),
+        onPrimaryContainer = colors.TextPrimary,
+        surfaceContainer = colors.SurfaceCard,
+        surfaceContainerHigh = colors.SurfaceElevated,
+    )
+
 fun accentColorFromName(name: String): Color = when (name) {
     "Blue" -> Color(0xFF3B82F6)
     "Green" -> Color(0xFF10B981)

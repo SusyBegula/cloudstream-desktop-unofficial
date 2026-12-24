@@ -10,6 +10,15 @@ class NavController {
 
     private val backStack = mutableListOf<Screen>()
 
+    private var searchTitle: String? = null
+
+    fun search(title: String) {
+        searchTitle = title
+        navigate(Screen.Search)
+    }
+
+    fun consumeSearchTitle(): String? = searchTitle.also { searchTitle = null }
+
     fun navigate(screen: Screen) {
         // Don't push duplicate top-level screens onto the stack
         if (screen == currentScreen) return

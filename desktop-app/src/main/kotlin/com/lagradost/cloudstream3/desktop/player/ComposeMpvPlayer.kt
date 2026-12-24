@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.SwingPanel
+import com.lagradost.cloudstream3.desktop.ui.screens.player.PlaybackAction
+import com.lagradost.cloudstream3.desktop.ui.screens.player.TvPlaybackState
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.player.impl.PlayerLinkHandler
 import kotlinx.coroutines.Dispatchers
@@ -17,7 +19,7 @@ import java.awt.event.*
 import java.io.File
 
 @Composable
-fun ComposeMpvPlayer(
+internal fun ComposeMpvPlayer(
     link: ExtractorLink,
     title: String?,
     subtitles: List<com.lagradost.cloudstream3.SubtitleFile>,
@@ -29,8 +31,12 @@ fun ComposeMpvPlayer(
     onToggleFullscreen: () -> Unit,
     onPositionChange: (Long, Long) -> Unit,
     onCloseRequest: () -> Unit,
+    controls: TvPlaybackState?,
+    perform: (PlaybackAction) -> Unit,
     modifier: Modifier = Modifier.fillMaxSize(),
 ) {
+    val currentPerform by rememberUpdatedState(perform)
+    val fullscreen by rememberUpdatedState(isFullscreen)
     var mpvHandle by remember { mutableStateOf<com.sun.jna.Pointer?>(null) }
     var hasEverPlayed by remember { mutableStateOf(false) }
     var lastMpvFullscreenState by remember { mutableStateOf<Boolean?>(null) }
@@ -55,6 +61,14 @@ fun ComposeMpvPlayer(
                 }
             }
         }
+    }
+
+    DisposableEffect(mpvHandle, controls) {
+        val handle = mpvHandle
+        if (controls != null && handle != null) {
+            controls.command = { command -> sendMpvCommand(handle, command, isDisposed, handleLock) }
+        }
+        onDispose { controls?.command = null }
     }
 
     DisposableEffect(Unit) {
@@ -91,10 +105,17 @@ fun ComposeMpvPlayer(
                 }
                 if (speedStr != null && speedStr != lastSpeed) {
                     lastSpeed = speedStr
+                    controls?.speed = speedStr
                     com.lagradost.common.storage.DesktopDataStore.setKey(PlayerConfig.PREF_SPEED, speedStr)
                 }
 
                 if (isDisposed.get()) break
+
+                if (controls != null) {
+                    synchronized(handleLock) {
+                        if (!isDisposed.get()) controls.paused = MpvLibrary.INSTANCE.getProperty(h, "pause") == "yes"
+                    }
+                }
 
                 // Check if playback has started and track position
                 val posStr = synchronized(handleLock) {
@@ -132,7 +153,7 @@ fun ComposeMpvPlayer(
                     if (lastMpvFullscreenState != null && isFs != lastMpvFullscreenState) {
                         lastMpvFullscreenState = isFs
                         withContext(Dispatchers.Main) {
-                            if (isFs != isFullscreen) {
+                            if (isFs != fullscreen) {
                                 onToggleFullscreen()
                             }
                         }
@@ -308,6 +329,7 @@ fun ComposeMpvPlayer(
                     }
                 }
 
+                if (controls != null) lib.mpv_set_option_string(handle, "osc", "no")
                 lib.mpv_set_option_string(handle, "script-opts", "osc-seekbarkeyframes=yes,osc-visibility=auto")
                 com.lagradost.common.logging.AppLogger.i("Initializing embedded MPV for URL: ${validated.url}")
                 lib.mpv_initialize(handle)
@@ -384,6 +406,10 @@ fun ComposeMpvPlayer(
 
                 canvas.addMouseMotionListener(object : MouseMotionAdapter() {
                     override fun mouseMoved(e: MouseEvent) {
+                        if (controls != null) {
+                            if (e.y > height * .75 || !controls.visible) controls.reveal()
+                            return
+                        }
                         val (px, py) = getScaledCoords(e)
                         sendMpvCommand(mpvHandle, "mouse $px $py", isDisposed, handleLock)
                     }
@@ -435,6 +461,13 @@ fun ComposeMpvPlayer(
                 val keyDispatcher = KeyEventDispatcher { e ->
                     val h = mpvHandle
                     if (h != null) {
+                        if (controls != null && e.id != KeyEvent.KEY_TYPED) {
+                            val key = awtKeyToMpv(e)
+                            if (key != null && controls.handles(key)) {
+                                if (e.id == KeyEvent.KEY_PRESSED) controls.key(key, currentPerform)
+                                return@KeyEventDispatcher true
+                            }
+                        }
                         if (e.id == KeyEvent.KEY_PRESSED) {
                             val mpvKey = awtKeyToMpv(e)
                             if (mpvKey?.contains("QUIT_OVERRIDE") == true) {
@@ -442,7 +475,7 @@ fun ComposeMpvPlayer(
                             } else if (mpvKey == "ENTER" || mpvKey == "f" || mpvKey == "F") {
                                 onToggleFullscreen()
                             } else if (mpvKey == "ESC") {
-                                if (isFullscreen) {
+                                if (fullscreen) {
                                     onToggleFullscreen()
                                 } else {
                                     onCloseRequest()
@@ -457,7 +490,8 @@ fun ComposeMpvPlayer(
                             }
                         }
                     }
-                    false
+                    // The player owns input while mounted. Do not also activate the page underneath it.
+                    controls != null && h != null && awtKeyToMpv(e) != null && !e.isAltDown && !e.isControlDown && !e.isMetaDown
                 }
                 activeKeyDispatcher = keyDispatcher
                 java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(keyDispatcher)

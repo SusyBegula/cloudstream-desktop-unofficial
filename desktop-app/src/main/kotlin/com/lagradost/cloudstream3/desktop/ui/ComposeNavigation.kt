@@ -7,6 +7,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import com.lagradost.cloudstream3.desktop.ui.components.darkDesktopColors
 import com.lagradost.cloudstream3.desktop.ui.navigation.NavController
 import com.lagradost.cloudstream3.desktop.ui.navigation.Screen
 import com.lagradost.cloudstream3.desktop.ui.screens.ComposeDetailsScreen
@@ -14,6 +16,11 @@ import com.lagradost.cloudstream3.desktop.ui.screens.ComposeDownloadsScreen
 import com.lagradost.cloudstream3.desktop.ui.screens.ComposeExtensionScreen
 import com.lagradost.cloudstream3.desktop.ui.screens.ComposeHomeScreen
 import com.lagradost.cloudstream3.desktop.ui.screens.ComposeLibraryScreen
+import com.lagradost.cloudstream3.desktop.ui.theme.AppearanceConfig
+import com.lagradost.cloudstream3.desktop.ui.theme.LocalTvMode
+import com.lagradost.cloudstream3.desktop.ui.theme.buildColorScheme
+import com.lagradost.cloudstream3.desktop.ui.theme.televisionColors
+import com.lagradost.cloudstream3.desktop.ui.theme.televisionScheme
 import com.lagradost.common.storage.WatchHistory
 
 data class VideoLaunchData(
@@ -34,6 +41,7 @@ val LocalWindowState = androidx.compose.runtime.staticCompositionLocalOf<android
 
 @Composable
 fun CloudstreamApp() {
+    val screenState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val navController = remember { NavController() }
     val browseScope = androidx.compose.runtime.rememberCoroutineScope()
     val browseViewModel = remember { com.lagradost.cloudstream3.desktop.ui.screens.browse.BrowseViewModel(browseScope) }
@@ -55,17 +63,19 @@ fun CloudstreamApp() {
     var currentVideo by remember { mutableStateOf<VideoLaunchData?>(null) }
     val screen = navController.currentScreen
 
-    val isLightMode by com.lagradost.cloudstream3.desktop.ui.theme.AppearanceConfig.isLightMode.collectAsState()
-    val themeAccent by com.lagradost.cloudstream3.desktop.ui.theme.AppearanceConfig.themeAccent.collectAsState()
-    val amoledMode by com.lagradost.cloudstream3.desktop.ui.theme.AppearanceConfig.amoledMode.collectAsState()
-    val primaryColor = com.lagradost.cloudstream3.desktop.ui.theme.accentColorFromName(themeAccent)
-    val desktopColors = com.lagradost.cloudstream3.desktop.ui.theme.buildDesktopColors(primaryColor, isLightMode, amoledMode)
+    val tvMode by AppearanceConfig.tvMode.collectAsState()
+    val desktopColors = if (tvMode) televisionColors() else darkDesktopColors(Color(0xFFEF4444), amoled = true)
 
     androidx.compose.runtime.CompositionLocalProvider(
+        LocalTvMode provides tvMode,
         LocalVideoPlayer provides { currentVideo = it },
         com.lagradost.cloudstream3.desktop.ui.components.LocalDesktopTheme provides desktopColors,
     ) {
-        val appColorScheme = com.lagradost.cloudstream3.desktop.ui.theme.buildColorScheme(primaryColor, desktopColors, isLightMode)
+        val appColorScheme = if (tvMode) {
+            televisionScheme(desktopColors)
+        } else {
+            buildColorScheme(desktopColors.Accent, desktopColors, isLightMode = false)
+        }
 
         androidx.compose.material3.MaterialTheme(colorScheme = appColorScheme) {
             androidx.compose.material3.Surface(
@@ -91,7 +101,9 @@ fun CloudstreamApp() {
                                     preloadedPoster = targetScreen.preloadedPoster,
                                     preloadedBg = targetScreen.preloadedBg,
                                 )
-                                is Screen.Home -> ComposeHomeScreen(navController, homeViewModel)
+                                is Screen.Home -> screenState.SaveableStateProvider("home") {
+                                    ComposeHomeScreen(navController, homeViewModel)
+                                }
                                 is Screen.Search -> com.lagradost.cloudstream3.desktop.ui.screens.SearchScreen(
                                     navController,
                                     homeViewModel,
@@ -111,7 +123,9 @@ fun CloudstreamApp() {
                                     homeViewModel = homeViewModel,
                                 )
                                 is Screen.Extensions -> ComposeExtensionScreen(navController)
-                                is Screen.Library -> ComposeLibraryScreen(navController)
+                                is Screen.Library -> screenState.SaveableStateProvider("library") {
+                                    ComposeLibraryScreen(navController)
+                                }
                                 is Screen.Downloads -> ComposeDownloadsScreen(navController)
                                 is Screen.Settings -> com.lagradost.cloudstream3.desktop.ui.screens.settings.ComposeSettingsScreen(
                                     navController,

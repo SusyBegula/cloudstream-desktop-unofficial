@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.desktop.ui.NextEpisodeData
+import com.lagradost.cloudstream3.desktop.ui.components.tvFocus
 import com.lagradost.common.storage.DesktopDataStore
 import com.lagradost.common.storage.WatchHistory
 import com.lagradost.player.impl.PlayerLinkHandler
@@ -40,7 +41,7 @@ fun EpisodeCard(ep: Episode, isLatest: Boolean, history: WatchHistory?, provider
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
-            .clickable { navigateToPlay(provider, data, ep, onPlay) },
+            .tvFocus().clickable { navigateToPlay(provider, data, ep, onPlay) },
         colors = CardDefaults.cardColors(
             containerColor = if (isLatest) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
         ),

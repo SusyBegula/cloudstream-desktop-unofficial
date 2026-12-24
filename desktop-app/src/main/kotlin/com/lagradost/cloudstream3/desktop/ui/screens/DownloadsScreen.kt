@@ -28,6 +28,7 @@ import com.lagradost.cloudstream3.desktop.ui.LocalVideoPlayer
 import com.lagradost.cloudstream3.desktop.ui.NextEpisodeData
 import com.lagradost.cloudstream3.desktop.ui.VideoLaunchData
 import com.lagradost.cloudstream3.desktop.ui.components.DesktopUi
+import com.lagradost.cloudstream3.desktop.ui.components.tvFocus
 import com.lagradost.cloudstream3.desktop.ui.navigation.NavController
 import com.lagradost.cloudstream3.desktop.ui.navigation.Screen
 import com.lagradost.cloudstream3.utils.ExtractorLink
@@ -88,7 +89,7 @@ fun ComposeDownloadsScreen(navController: NavController) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column {
+            Column(Modifier.weight(1f)) {
                 Text(
                     "Downloads",
                     style = MaterialTheme.typography.headlineMedium,
@@ -109,6 +110,7 @@ fun ComposeDownloadsScreen(navController: NavController) {
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
+                    modifier = Modifier.tvFocus(),
                     onClick = {
                         try {
                             if (Desktop.isDesktopSupported()) {
@@ -163,6 +165,7 @@ fun ComposeDownloadsScreen(navController: NavController) {
                     Spacer(modifier = Modifier.height(24.dp))
                     Button(
                         onClick = { navController.navigate(Screen.Home) },
+                        modifier = Modifier.tvFocus(),
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = DesktopUi.Accent),
                     ) {
@@ -352,7 +355,7 @@ private fun ActiveDownloadCard(
 
             Spacer(modifier = Modifier.width(12.dp))
 
-            IconButton(onClick = onCancel) {
+            IconButton(onClick = onCancel, modifier = Modifier.tvFocus()) {
                 Icon(Icons.Default.Close, contentDescription = "Cancel", tint = Color(0xFFFF8A8A))
             }
         }
@@ -457,14 +460,15 @@ private fun DownloadedItemCard(
             Spacer(modifier = Modifier.width(12.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onOpenFolder) {
+                IconButton(onClick = onOpenFolder, modifier = Modifier.tvFocus()) {
                     Icon(Icons.Default.FolderOpen, contentDescription = "Open Folder", tint = DesktopUi.TextMuted)
                 }
-                IconButton(onClick = onDelete) {
+                IconButton(onClick = onDelete, modifier = Modifier.tvFocus()) {
                     Icon(Icons.Default.DeleteOutline, contentDescription = "Delete", tint = Color(0xFFFF8A8A))
                 }
                 Button(
                     onClick = onPlay,
+                    modifier = Modifier.tvFocus(),
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = DesktopUi.Accent,

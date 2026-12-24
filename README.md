@@ -9,10 +9,21 @@
 
 ---
 
+## TV layout
+
+The desktop client opens in TV mode. Use **Settings → Appearance → Android TV layout** to switch between the TV rail and the desktop header. The selection is saved on this device.
+
+- **Navigation** — Use the arrow keys, Enter and Escape or a remote that sends those keys. Mouse controls are also available.
+- **Desktop features** — Open **⋯** below Settings for Movies, TV shows, Anime, Browser and Extensions. The provider selector on Home, Search and catalog pages changes the current source.
+- **Library** — Choose **Bookmark** on a TV details page to assign a watch status. Favourites are independent. The profile button on Home and **Settings → Appearance** switch between local viewers. The Default profile retains existing bookmarks and history. Downloads, extensions and settings are shared.
+- **Playback** — Use Up to show controls, Left and Right to choose an action, and Enter to activate it. Escape hides controls first, then exits playback. Source cycles through available links at the current position. Desktop mode keeps the native MPV controls.
+
+The TV layout uses Compose Desktop and libmpv. Android system features such as Watch Next launcher integration and Android voice search are unavailable. Local profiles do not sign in to external tracking services.
+
 ## 🚀 Key Features & Linux Port Enhancements
 
 - **Cross-Platform Support:** Fully ported and optimized for Linux (tested on Arch Linux under Wayland & Hyprland) and Windows.
-- **Browse Catalog:** Discover movies, shows, and anime from TMDB through the header’s Movies, TV-Shows, Animes, and Browser tabs, with genre, year, rating, original language, and sorting filters. Anime covers Japanese animation, with movie and show formats. Select a title to search installed content providers for playback; catalog browsing itself needs no extensions.
+- **Browse Catalog:** Discover movies, shows, and anime from TMDB through the TV rail’s desktop menu or the desktop header, with genre, year, rating, original language, and sorting filters. Anime covers Japanese animation, with movie and show formats. Select a title to search installed content providers for playback; catalog browsing itself needs no extensions.
 - **Embedded Hardware Video Playback:** Uses `libmpv` (System `libmpv.so.2` / `libmpv.so.1` on Linux, or bundled DLL on Windows) embedded via AWT `Canvas` and JNA.
 - **Linux Wayland / Hyprland Embedding:** Uses `gpu-context=x11egl` for MPV window embedding (`--wid`) under XWayland, preventing MPV from spawning external windows.
 - **C Locale Process Initializer:** Forces `LC_NUMERIC="C"` via JNA `setlocale` to prevent native `libmpv` initialization failures on non-C system locales.

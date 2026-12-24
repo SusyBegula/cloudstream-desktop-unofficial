@@ -42,7 +42,13 @@ fun PosterCard(
     val shape = RoundedCornerShape(12.dp)
     val imgUrl = provider?.fixUrlNull(item.posterUrl) ?: item.posterUrl
     val gridScale by AppearanceConfig.gridScale.collectAsState()
-    val width = when (gridScale) {
+    val width = if (com.lagradost.cloudstream3.desktop.ui.theme.LocalTvMode.current) {
+        when (gridScale) {
+            "Compact" -> 120.dp
+            "Large" -> 180.dp
+            else -> 150.dp
+        }
+    } else when (gridScale) {
         "Compact" -> 150.dp
         "Large" -> 220.dp
         else -> 190.dp

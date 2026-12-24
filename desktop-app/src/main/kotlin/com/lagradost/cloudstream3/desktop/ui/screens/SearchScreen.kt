@@ -1,11 +1,13 @@
 package com.lagradost.cloudstream3.desktop.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -23,12 +25,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.desktop.ui.components.CategoryRowWithHeader
 import com.lagradost.cloudstream3.desktop.ui.components.PosterCard
+import com.lagradost.cloudstream3.desktop.ui.components.tvFocus
 import com.lagradost.cloudstream3.desktop.ui.navigation.NavController
 import com.lagradost.cloudstream3.desktop.ui.navigation.Screen
 import com.lagradost.cloudstream3.desktop.ui.screens.home.HomeViewModel
 import com.lagradost.cloudstream3.desktop.ui.theme.AppearanceConfig
+import com.lagradost.cloudstream3.desktop.ui.theme.LocalTvMode
 
 @Composable
 fun SearchScreen(navController: NavController, viewModel: HomeViewModel, gridState: LazyGridState) {
@@ -43,12 +48,18 @@ fun SearchScreen(navController: NavController, viewModel: HomeViewModel, gridSta
     val global by viewModel.isGlobalSearchEnabled.collectAsState()
     val scale by AppearanceConfig.gridScale.collectAsState()
 
-    val results = remember(grouped) {
-        grouped.orEmpty().flatMap { (provider, titles) -> titles.distinctBy { it.url }.map { provider to it } }
+    val tv = LocalTvMode.current
+    var type by remember { mutableStateOf<TvType?>(null) }
+    val types = remember(grouped) { grouped.orEmpty().flatMap { it.second }.mapNotNull { it.type }.distinct().sortedBy { it.name } }
+    val filtered = remember(grouped, type) {
+        grouped?.map { (provider, items) -> provider to items.filter { type == null || it.type == type } }
+    }
+    val results = remember(filtered) {
+        filtered.orEmpty().flatMap { (provider, titles) -> titles.distinctBy { it.url }.map { provider to it } }
     }
 
-    val cleanGrouped = remember(grouped) {
-        grouped.orEmpty()
+    val cleanGrouped = remember(filtered) {
+        filtered.orEmpty()
             .map { (provider, titles) -> provider to titles.distinctBy { it.url } }
             .filter { (_, titles) -> titles.isNotEmpty() }
     }
@@ -56,7 +67,11 @@ fun SearchScreen(navController: NavController, viewModel: HomeViewModel, gridSta
     val focusRequester = remember { FocusRequester() }
     val listState = rememberLazyListState()
 
-    LaunchedEffect(Unit) { viewModel.refreshSearchPreference() }
+    LaunchedEffect(Unit) {
+        navController.consumeSearchTitle()?.let { viewModel.searchQuery.value = it }
+        viewModel.refreshSearchPreference()
+    }
+    LaunchedEffect(query, selectedProvider, tv) { type = null }
 
     var previousContext by remember { mutableStateOf(Triple(query, selectedProvider, global)) }
     LaunchedEffect(query, selectedProvider, global) {
@@ -104,7 +119,7 @@ fun SearchScreen(navController: NavController, viewModel: HomeViewModel, gridSta
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (!tv) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(48.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 }
@@ -113,7 +128,7 @@ fun SearchScreen(navController: NavController, viewModel: HomeViewModel, gridSta
             OutlinedTextField(
                 value = query,
                 onValueChange = { viewModel.searchQuery.value = it },
-                modifier = Modifier.widthIn(max = 672.dp).fillMaxWidth().focusRequester(focusRequester),
+                modifier = (if (tv) Modifier.fillMaxWidth(.95f) else Modifier.widthIn(max = 672.dp).fillMaxWidth()).focusRequester(focusRequester),
                 placeholder = { Text("Search movies, TV shows and anime") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 trailingIcon = {
@@ -128,14 +143,22 @@ fun SearchScreen(navController: NavController, viewModel: HomeViewModel, gridSta
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { viewModel.search() }),
             )
-            LaunchedEffect(Unit) { if (query.isBlank()) focusRequester.requestFocus() }
+            LaunchedEffect(Unit) { if (tv || query.isBlank()) focusRequester.requestFocus() }
             Text(
                 if (global) "Searching all installed providers" else "Searching ${selectedProvider?.name ?: "your selected provider"}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (tv && types.size > 1) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(type == null, { type = null }, { Text("All") }, modifier = Modifier.tvFocus())
+                    types.forEach { option ->
+                        FilterChip(type == option, { type = option }, { Text(option.name) }, modifier = Modifier.tvFocus())
+                    }
+                }
+            }
             if (query.isNotBlank()) {
-                Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)) {
+                if (!tv) Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)) {
                     Text("Results for: “${query.trim()}”", modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
                 }
                 if (loading) {

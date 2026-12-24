@@ -436,3 +436,10 @@ val installLinuxApp by tasks.registering {
         println("================================================================")
     }
 }
+
+// UI and profile tests must never read or change the viewer's installed extensions or library.
+tasks.withType<Test>().configureEach {
+    val home = temporaryDir.resolve("home")
+    systemProperty("user.home", home.absolutePath)
+    environment("APPDATA", home.absolutePath)
+}
