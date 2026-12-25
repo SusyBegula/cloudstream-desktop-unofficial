@@ -239,6 +239,7 @@ data class LinksPanelRequest(
     val onPlayNext: (() -> Unit)? = null,
     val autoPlay: Boolean = true,
     val nextEpisode: NextEpisodeData? = null,
+    val episodeTitle: String? = null,
 )
 
 private fun resolveNextEpisode(data: LoadResponse, ep: Episode): Episode? = when (data) {
@@ -342,5 +343,5 @@ fun navigateToPlay(
         )
     }
     val onPlayNext: (() -> Unit)? = nextEpData?.onPlay
-    onPlay(LinksPanelRequest(provider, patchedData, history, onPlayNext, autoPlay, nextEpData))
+    onPlay(LinksPanelRequest(provider, patchedData, history, onPlayNext, autoPlay, nextEpData, ep.name))
 }

@@ -118,15 +118,16 @@ fun ComposeDetailsScreen(navController: NavController, provider: MainAPI, url: S
                             color = DesktopUi.SurfaceCard,
                             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
                         ) {
-                            activeLinkData?.let { (linkProvider, linkUrl, linkHistory, linkOnPlayNext, linkAutoPlay, linkNextEp) ->
+                            activeLinkData?.let { request ->
                                 LinksModal(
-                                    provider = linkProvider,
-                                    dataUrl = linkUrl,
-                                    history = linkHistory,
+                                    provider = request.provider,
+                                    dataUrl = request.dataUrl,
+                                    history = request.history,
                                     onClose = { viewModel.closeLinksPanel() },
-                                    onPlayNext = linkOnPlayNext,
-                                    autoPlay = linkAutoPlay,
-                                    nextEpisode = linkNextEp,
+                                    onPlayNext = request.onPlayNext,
+                                    autoPlay = request.autoPlay,
+                                    nextEpisode = request.nextEpisode,
+                                    episodeTitle = request.episodeTitle,
                                 )
                             }
                         }

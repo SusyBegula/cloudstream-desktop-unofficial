@@ -150,6 +150,17 @@ fun EmbeddedVideoPlayer(
                             modifier = Modifier.fillMaxSize(),
                             link = launchData.links[currentLinkIndex],
                             controls = controls,
+                            overlayContent = {
+                                if (controls != null) {
+                                    val history = launchData.history
+                                    TvPlaybackControls(
+                                        controls, history.showName.ifBlank { launchData.title.orEmpty() },
+                                        lastPositionSec, lastDurationSec, currentLinkIndex,
+                                        episodeCaption(history.season, history.episode, launchData.episodeTitle),
+                                        isFullscreen, ::perform,
+                                    )
+                                }
+                            },
                             perform = ::perform,
                             title = launchData.title,
                             subtitles = launchData.subtitles,
@@ -276,9 +287,6 @@ fun EmbeddedVideoPlayer(
                     onClose = { close() },
                 )
             }
-        }
-        if (controls != null && !isLoading && !isFinished && errorMessage == null) {
-            TvPlaybackControls(controls, launchData.title.orEmpty(), lastPositionSec, lastDurationSec, currentLinkIndex, ::perform)
         }
     }
 }

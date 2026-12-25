@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.SwingPanel
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.unit.IntSize
 import com.lagradost.cloudstream3.desktop.ui.screens.player.PlaybackAction
 import com.lagradost.cloudstream3.desktop.ui.screens.player.TvPlaybackState
 import com.lagradost.cloudstream3.utils.ExtractorLink
@@ -17,6 +19,8 @@ import java.awt.Color
 import java.awt.KeyEventDispatcher
 import java.awt.event.*
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @Composable
 internal fun ComposeMpvPlayer(
@@ -32,10 +36,12 @@ internal fun ComposeMpvPlayer(
     onPositionChange: (Long, Long) -> Unit,
     onCloseRequest: () -> Unit,
     controls: TvPlaybackState?,
+    overlayContent: @Composable () -> Unit,
     perform: (PlaybackAction) -> Unit,
     modifier: Modifier = Modifier.fillMaxSize(),
 ) {
     val currentPerform by rememberUpdatedState(perform)
+    val overlay = remember(controls) { controls?.let { MpvOverlay() } }
     val fullscreen by rememberUpdatedState(isFullscreen)
     var mpvHandle by remember { mutableStateOf<com.sun.jna.Pointer?>(null) }
     var hasEverPlayed by remember { mutableStateOf(false) }
@@ -45,6 +51,7 @@ internal fun ComposeMpvPlayer(
     val isDisposed = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
     val isDestroyed = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
     val handleLock = remember { Any() }
+    val nativeClosed = remember { CountDownLatch(1) }
 
     val destroyHandle = remember(handleLock, isDisposed, isDestroyed) {
         {
@@ -56,7 +63,12 @@ internal fun ComposeMpvPlayer(
                     synchronized(handleLock) {
                         try {
                             MpvLibrary.INSTANCE.mpv_terminate_destroy(h)
-                        } catch (_: Throwable) {}
+                        } catch (_: Throwable) {
+                            // Cleanup must still release the canvas if libmpv fails.
+                        } finally {
+                            X11Library.installDummyErrorHandler()
+                            nativeClosed.countDown()
+                        }
                     }
                 }
             }
@@ -75,6 +87,18 @@ internal fun ComposeMpvPlayer(
         onDispose {
             destroyHandle()
         }
+    }
+
+    val activeHandle = mpvHandle
+    if (overlay != null && controls != null && activeHandle != null && hasEverPlayed) {
+        overlay.Render(controls, submit = { command ->
+            synchronized(handleLock) {
+                if (!isDisposed.get()) {
+                    val result = MpvLibrary.INSTANCE.mpv_command_string(activeHandle, command)
+                    if (result < 0) com.lagradost.common.logging.AppLogger.w("MPV overlay failed ($result)")
+                }
+            }
+        }, content = overlayContent)
     }
 
     // Keep MPV in sync with Compose window fullscreen placement
@@ -113,7 +137,20 @@ internal fun ComposeMpvPlayer(
 
                 if (controls != null) {
                     synchronized(handleLock) {
-                        if (!isDisposed.get()) controls.paused = MpvLibrary.INSTANCE.getProperty(h, "pause") == "yes"
+                        if (!isDisposed.get()) {
+                            val mpv = MpvLibrary.INSTANCE
+                            val paused = mpv.getProperty(h, "pause") == "yes"
+                            if (paused && !controls.paused) controls.reveal()
+                            controls.paused = paused
+                            if (controls.visible) {
+                                val width = mpv.getProperty(h, "osd-width")?.toIntOrNull() ?: 0
+                                val height = mpv.getProperty(h, "osd-height")?.toIntOrNull() ?: 0
+                                if (width > 0 && height > 0) overlay?.size = IntSize(width, height)
+                                controls.muted = mpv.getProperty(h, "mute") == "yes"
+                                controls.volume = mpv.getProperty(h, "volume")?.toDoubleOrNull()?.toInt() ?: 100
+                                controls.buffered = mpv.getProperty(h, "demuxer-cache-time")?.toDoubleOrNull()?.toLong() ?: 0
+                            }
+                        }
                     }
                 }
 
@@ -407,13 +444,19 @@ internal fun ComposeMpvPlayer(
                 canvas.addMouseMotionListener(object : MouseMotionAdapter() {
                     override fun mouseMoved(e: MouseEvent) {
                         if (controls != null) {
-                            if (e.y > height * .75 || !controls.visible) controls.reveal()
+                            // Incidental pointer motion must not steal D-pad focus.
+                            controls.reveal()
+                            overlay?.pointer(e, PointerEventType.Move)
                             return
                         }
                         val (px, py) = getScaledCoords(e)
                         sendMpvCommand(mpvHandle, "mouse $px $py", isDisposed, handleLock)
                     }
                     override fun mouseDragged(e: MouseEvent) {
+                        if (controls != null && (e.modifiersEx and MouseEvent.BUTTON1_DOWN_MASK) != 0) {
+                            overlay?.pointer(e, PointerEventType.Move)
+                            return
+                        }
                         val (px, py) = getScaledCoords(e)
                         sendMpvCommand(mpvHandle, "mouse $px $py", isDisposed, handleLock)
                     }
@@ -423,6 +466,16 @@ internal fun ComposeMpvPlayer(
                     override fun mousePressed(e: MouseEvent) {
                         canvas.requestFocusInWindow()
                         val h = mpvHandle ?: return
+                        if (controls != null && e.button == MouseEvent.BUTTON1) {
+                            controls.keyboard = false
+                            controls.reveal()
+                            if (e.clickCount == 2 && e.y in 80..(canvas.height - 150) && !controls.menu) {
+                                currentPerform(PlaybackAction.FULLSCREEN)
+                            } else {
+                                overlay?.pointer(e, PointerEventType.Press)
+                            }
+                            return
+                        }
                         if (e.clickCount == 2 && e.button == MouseEvent.BUTTON1) {
                             val inOscArea = e.y > canvas.height - 130 || e.y < 60
                             if (!inOscArea) {
@@ -440,7 +493,14 @@ internal fun ComposeMpvPlayer(
                         }
                         sendMpvCommand(h, "keydown $btn", isDisposed, handleLock)
                     }
+                    override fun mouseExited(e: MouseEvent) {
+                        overlay?.pointer(e, PointerEventType.Exit)
+                    }
                     override fun mouseReleased(e: MouseEvent) {
+                        if (controls != null && e.button == MouseEvent.BUTTON1) {
+                            overlay?.pointer(e, PointerEventType.Release)
+                            return
+                        }
                         val h = mpvHandle ?: return
                         val btn = when (e.button) {
                             MouseEvent.BUTTON1 -> "MBTN_LEFT"
@@ -505,6 +565,15 @@ internal fun ComposeMpvPlayer(
                 }
                 activeKeyDispatcher = null
                 destroyHandle()
+                // X11 destroys mpv's child window along with this canvas. Let mpv
+                // release it first, but bound the wait if a network stream stalls.
+                if (isDestroyed.get() && System.getProperty("os.name").startsWith("Linux")) {
+                    try {
+                        nativeClosed.await(750, TimeUnit.MILLISECONDS)
+                    } catch (_: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                    }
+                }
                 try {
                     tempSubDir?.deleteRecursively()
                 } catch (_: Throwable) {}

@@ -67,6 +67,7 @@ fun LinksModal(
     onPlayNext: (() -> Unit)? = null,
     autoPlay: Boolean = true,
     nextEpisode: NextEpisodeData? = null,
+    episodeTitle: String? = null,
 ) {
     val links = remember { mutableStateListOf<ExtractorLink>() }
     val subtitles = remember { mutableStateListOf<SubtitleFile>() }
@@ -259,6 +260,7 @@ fun LinksModal(
                             },
                             onPlayNext = onPlayNext,
                             nextEpisode = nextEpisode,
+                            episodeTitle = episodeTitle,
                         ),
                     )
                     statusText = "Playing in embedded player: ${link.name}"
