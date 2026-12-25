@@ -565,6 +565,7 @@ private fun playDownloadedEpisode(
                 duration = 0L,
             ),
             nextEpisode = nextEpData,
+            episodeTitle = item.episodeTitle.removePrefix("${item.showName} - "),
         ),
     )
 }

@@ -34,6 +34,7 @@ data class VideoLaunchData(
     val onClosed: (() -> Unit)? = null,
     val onPlayNext: (() -> Unit)? = null,
     val nextEpisode: NextEpisodeData? = null,
+    val episodeTitle: String? = null,
 )
 
 val LocalVideoPlayer = androidx.compose.runtime.staticCompositionLocalOf<(VideoLaunchData?) -> Unit> { { } }

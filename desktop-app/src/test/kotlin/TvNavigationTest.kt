@@ -8,7 +8,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.input.pointer.PointerButton
+import androidx.compose.ui.input.pointer.PointerEventType
 import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.Score
 import com.lagradost.cloudstream3.TvType
@@ -30,6 +33,8 @@ import com.lagradost.cloudstream3.desktop.ui.screens.home.HomeViewModel
 import com.lagradost.cloudstream3.desktop.ui.screens.player.PlaybackAction
 import com.lagradost.cloudstream3.desktop.ui.screens.player.TvPlaybackControls
 import com.lagradost.cloudstream3.desktop.ui.screens.player.TvPlaybackState
+import com.lagradost.cloudstream3.desktop.ui.screens.player.episodeCaption
+import com.lagradost.cloudstream3.desktop.ui.screens.player.timeLabel
 import com.lagradost.cloudstream3.desktop.ui.screens.settings.ComposeSettingsScreen
 import com.lagradost.cloudstream3.desktop.ui.theme.AppearanceConfig
 import com.lagradost.cloudstream3.desktop.ui.theme.LocalTvMode
@@ -98,10 +103,66 @@ class TvNavigationTest {
         controls.key("ENTER", calls::add)
         controls.key("RIGHT", calls::add)
         controls.key("ENTER", calls::add)
+        controls.key("RIGHT", calls::add)
+        controls.key("ENTER", calls::add)
         controls.key("ESC", calls::add)
         assertFalse(controls.visible)
         controls.key("ESC", calls::add)
-        assertEquals(listOf(PlaybackAction.PLAY, PlaybackAction.FORWARD, PlaybackAction.BACK), calls)
+        assertEquals(listOf(PlaybackAction.PLAY, PlaybackAction.REWIND, PlaybackAction.FORWARD, PlaybackAction.BACK), calls)
+    }
+
+    @Test
+    fun playerLabelsSeparateEpisodeTitlesFromNumbers() {
+        assertNull(episodeCaption(null, null, "A movie"))
+        assertEquals("S1 · E1  Pilot", episodeCaption(1, 1, " Pilot "))
+        assertEquals("S2 · E4", episodeCaption(2, 4, "S2E4"))
+        assertEquals("E4", episodeCaption(null, 4, "Episode 4"))
+        assertEquals("0:04", timeLabel(4))
+        assertEquals("3:02:06", timeLabel(10926))
+    }
+
+    @Test
+    fun playbackSettingsKeepKeyboardFocusUntilDismissed() {
+        val controls = TvPlaybackState(canSwitch = true, hasNext = true)
+        val calls = mutableListOf<PlaybackAction>()
+        controls.activate(PlaybackAction.SETTINGS, calls::add)
+        assertEquals(PlaybackAction.SPEED, controls.selected)
+        controls.key("DOWN", calls::add)
+        controls.key("ENTER", calls::add)
+        assertEquals(listOf(PlaybackAction.AUDIO), calls)
+        assertTrue(controls.menu)
+        controls.key("ESC", calls::add)
+        assertFalse(controls.menu)
+        assertTrue(controls.visible)
+        assertEquals(PlaybackAction.SETTINGS, controls.selected)
+        controls.key("UP", calls::add)
+        assertEquals(PlaybackAction.BACK, controls.selected)
+        controls.key("DOWN", calls::add)
+        assertEquals(PlaybackAction.PLAY, controls.selected)
+    }
+
+    @Test
+    fun timelineDragSeeksOnceOnRelease() {
+        val controls = TvPlaybackState(canSwitch = true, hasNext = true)
+        val commands = mutableListOf<String>()
+        controls.command = { commands.add(it) }
+        val scene = ImageComposeScene(1280, 720) {
+            TvPlaybackControls(controls, "The Crossing", 4, 1000, 0) {}
+        }
+        try {
+            scene.render(0L).close()
+            scene.sendPointerEvent(PointerEventType.Press, Offset(200f, 630f), button = PointerButton.Primary)
+            scene.sendPointerEvent(PointerEventType.Move, Offset(640f, 630f))
+            scene.render(100_000_000L).close()
+            assertTrue(controls.dragging)
+            assertTrue(commands.isEmpty())
+            scene.sendPointerEvent(PointerEventType.Release, Offset(640f, 630f), button = PointerButton.Primary)
+            assertFalse(controls.dragging)
+            val seconds = commands.single().removePrefix("seek ").removeSuffix(" absolute").toInt()
+            assertTrue(seconds in 480..520, "Expected a seek near the middle, got $seconds")
+        } finally {
+            scene.close()
+        }
     }
 
     @Test
