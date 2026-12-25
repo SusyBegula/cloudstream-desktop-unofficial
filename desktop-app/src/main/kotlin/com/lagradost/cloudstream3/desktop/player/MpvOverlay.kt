@@ -45,7 +45,7 @@ internal class MpvOverlay {
         LaunchedEffect(controls.interaction, visible, controls.paused, controls.menu, controls.dragging) {
             if (visible && !controls.paused && !controls.menu && !controls.dragging) {
                 delay(5000)
-                controls.visible = false
+                controls.hide()
             }
         }
         LaunchedEffect(output, visible) {

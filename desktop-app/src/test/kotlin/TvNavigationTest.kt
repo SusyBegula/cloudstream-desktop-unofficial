@@ -100,6 +100,7 @@ class TvNavigationTest {
         assertFalse(PlaybackAction.SOURCE in controls.actions)
         assertFalse(PlaybackAction.NEXT in controls.actions)
         assertFalse(controls.key("f", calls::add))
+        controls.key("UP", calls::add)
         controls.key("ENTER", calls::add)
         controls.key("RIGHT", calls::add)
         controls.key("ENTER", calls::add)
@@ -109,6 +110,40 @@ class TvNavigationTest {
         assertFalse(controls.visible)
         controls.key("ESC", calls::add)
         assertEquals(listOf(PlaybackAction.PLAY, PlaybackAction.REWIND, PlaybackAction.FORWARD, PlaybackAction.BACK), calls)
+    }
+
+    @Test
+    fun arrowKeysSeekUntilControlsAreExplicitlyFocused() {
+        val controls = TvPlaybackState(canSwitch = true, hasNext = true)
+        val calls = mutableListOf<PlaybackAction>()
+        fun press(key: String) = assertTrue(controls.key(key, calls::add))
+
+        press("RIGHT")
+        press("RIGHT")
+        press("ENTER")
+        controls.paused = true
+        press("LEFT")
+        assertFalse(controls.keyboard)
+        assertEquals(listOf(PlaybackAction.FORWARD, PlaybackAction.FORWARD, PlaybackAction.PLAY, PlaybackAction.REWIND), calls)
+        calls.clear()
+
+        press("UP")
+        assertEquals(PlaybackAction.PLAY, controls.selected)
+        press("RIGHT")
+        assertEquals(PlaybackAction.REWIND, controls.selected)
+        assertTrue(calls.isEmpty())
+        press("DOWN")
+        assertFalse(controls.visible)
+        press("LEFT")
+        assertTrue(controls.visible)
+        press("RIGHT")
+        assertEquals(listOf(PlaybackAction.REWIND, PlaybackAction.FORWARD), calls)
+
+        press("UP")
+        controls.hide()
+        controls.reveal()
+        press("LEFT")
+        assertEquals(PlaybackAction.REWIND, calls.last())
     }
 
     @Test

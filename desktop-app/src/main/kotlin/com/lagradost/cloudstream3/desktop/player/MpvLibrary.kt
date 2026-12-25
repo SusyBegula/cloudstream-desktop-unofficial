@@ -40,25 +40,18 @@ interface X11Library : Library {
     fun XSetErrorHandler(handler: XErrorHandler?): Pointer?
 
     companion object {
-        private var handlerInstalled = false
-        private var ignoreHandlerRef: XErrorHandler? = null
+        private val ignoreHandler = object : XErrorHandler {
+            override fun callback(display: Pointer?, errorEvent: Pointer?): Int = 0
+        }
 
         fun installDummyErrorHandler() {
-            if (handlerInstalled) return
             val isLinux = System.getProperty("os.name").lowercase().let { it.contains("nix") || it.contains("nux") }
             if (!isLinux) return
 
             try {
                 val x11 = Native.load("X11", X11Library::class.java) as X11Library
-                ignoreHandlerRef = object : XErrorHandler {
-                    override fun callback(display: Pointer?, errorEvent: Pointer?): Int {
-                        // Suppress non-fatal X11 errors (like BadWindow when mpv window surface is detached)
-                        return 0
-                    }
-                }
-                x11.XSetErrorHandler(ignoreHandlerRef)
-                handlerInstalled = true
-                AppLogger.i("Installed custom X11 error handler to prevent BadWindow crashes")
+                // mpv can reset the process-wide handler when its X11 output closes.
+                x11.XSetErrorHandler(ignoreHandler)
             } catch (e: Throwable) {
                 AppLogger.w("Failed to install X11 error handler: ${e.message}")
             }

@@ -19,6 +19,8 @@ import java.awt.Color
 import java.awt.KeyEventDispatcher
 import java.awt.event.*
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @Composable
 internal fun ComposeMpvPlayer(
@@ -49,6 +51,7 @@ internal fun ComposeMpvPlayer(
     val isDisposed = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
     val isDestroyed = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
     val handleLock = remember { Any() }
+    val nativeClosed = remember { CountDownLatch(1) }
 
     val destroyHandle = remember(handleLock, isDisposed, isDestroyed) {
         {
@@ -60,7 +63,12 @@ internal fun ComposeMpvPlayer(
                     synchronized(handleLock) {
                         try {
                             MpvLibrary.INSTANCE.mpv_terminate_destroy(h)
-                        } catch (_: Throwable) {}
+                        } catch (_: Throwable) {
+                            // Cleanup must still release the canvas if libmpv fails.
+                        } finally {
+                            X11Library.installDummyErrorHandler()
+                            nativeClosed.countDown()
+                        }
                     }
                 }
             }
@@ -436,7 +444,7 @@ internal fun ComposeMpvPlayer(
                 canvas.addMouseMotionListener(object : MouseMotionAdapter() {
                     override fun mouseMoved(e: MouseEvent) {
                         if (controls != null) {
-                            controls.keyboard = false
+                            // Incidental pointer motion must not steal D-pad focus.
                             controls.reveal()
                             overlay?.pointer(e, PointerEventType.Move)
                             return
@@ -557,6 +565,15 @@ internal fun ComposeMpvPlayer(
                 }
                 activeKeyDispatcher = null
                 destroyHandle()
+                // X11 destroys mpv's child window along with this canvas. Let mpv
+                // release it first, but bound the wait if a network stream stalls.
+                if (isDestroyed.get() && System.getProperty("os.name").startsWith("Linux")) {
+                    try {
+                        nativeClosed.await(750, TimeUnit.MILLISECONDS)
+                    } catch (_: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                    }
+                }
                 try {
                     tempSubDir?.deleteRecursively()
                 } catch (_: Throwable) {}

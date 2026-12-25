@@ -11,8 +11,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 internal enum class PlaybackAction(val label: String, val icon: ImageVector, val command: String? = null) {
     BACK("Back", Icons.AutoMirrored.Filled.ArrowBack),
     PLAY("Play", Icons.Default.PlayArrow, "cycle pause"),
-    REWIND("Back 10 seconds", Icons.Default.Replay10, "seek -10 relative"),
-    FORWARD("Forward 10 seconds", Icons.Default.Forward10, "seek 10 relative"),
+    REWIND("Back 10 seconds", Icons.Default.Replay10, "seek -10 relative+exact"),
+    FORWARD("Forward 10 seconds", Icons.Default.Forward10, "seek 10 relative+exact"),
     MUTE("Mute", Icons.AutoMirrored.Filled.VolumeUp, "cycle mute"),
     NEXT("Next episode", Icons.Default.SkipNext),
     SUBTITLES("Subtitles", Icons.Outlined.Subtitles, "cycle sub"),
@@ -65,6 +65,11 @@ internal class TvPlaybackState(canSwitch: Boolean, hasNext: Boolean) {
         visible = true
     }
 
+    fun hide() {
+        visible = false
+        keyboard = false
+    }
+
     fun seekTo(fraction: Float, duration: Long) {
         if (duration <= 0L) return
         reveal()
@@ -102,17 +107,32 @@ internal class TvPlaybackState(canSwitch: Boolean, hasNext: Boolean) {
 
     fun key(key: String, perform: (PlaybackAction) -> Unit): Boolean {
         if (!handles(key)) return false
-        keyboard = true
         if (key == "ESC" || key == "BS") {
             when {
                 menu -> dismissMenu()
-                visible -> visible = false
+                visible -> hide()
                 else -> perform(PlaybackAction.BACK)
             }
             return true
         }
-        val wasVisible = visible
+        // Mouse movement, pausing and seeking can all reveal the overlay without
+        // giving its buttons focus. Only explicit navigation should take the arrows.
+        val navigating = visible && keyboard
         reveal()
+        if (!menu && !navigating) {
+            when (key) {
+                "LEFT" -> perform(PlaybackAction.REWIND)
+                "RIGHT" -> perform(PlaybackAction.FORWARD)
+                "ENTER" -> perform(PlaybackAction.PLAY)
+                "UP" -> {
+                    keyboard = true
+                    selected = PlaybackAction.PLAY
+                }
+                "DOWN" -> hide()
+            }
+            return true
+        }
+        keyboard = true
         if (menu) {
             when (key) {
                 "ENTER" -> activate(selected, perform)
@@ -125,13 +145,13 @@ internal class TvPlaybackState(canSwitch: Boolean, hasNext: Boolean) {
             return true
         }
         when (key) {
-            "UP" -> selected = if (wasVisible) PlaybackAction.BACK else PlaybackAction.PLAY
-            "DOWN" -> if (selected == PlaybackAction.BACK) selected = PlaybackAction.PLAY else if (wasVisible) visible = false
+            "UP" -> selected = PlaybackAction.BACK
+            "DOWN" -> if (selected == PlaybackAction.BACK) selected = PlaybackAction.PLAY else hide()
             "LEFT", "RIGHT" -> {
                 val next = actions.indexOf(selected) + if (key == "LEFT") -1 else 1
                 selected = actions[next.coerceIn(actions.indices)]
             }
-            "ENTER" -> if (wasVisible) activate(selected, perform) else selected = PlaybackAction.PLAY
+            "ENTER" -> activate(selected, perform)
         }
         return true
     }
