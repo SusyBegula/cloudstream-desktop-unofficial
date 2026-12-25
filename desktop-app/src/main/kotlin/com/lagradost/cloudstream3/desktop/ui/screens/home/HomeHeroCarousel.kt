@@ -45,6 +45,8 @@ data class HeroMeta(
     val plot: String?,
     val score: String?,
     val year: Int?,
+    val duration: Int?,
+    val cast: String?,
 )
 
 object HeroCache {
@@ -65,20 +67,27 @@ fun cleanHeroTitle(raw: String): String {
 fun HomeHeroCarousel(items: List<SearchResponse>, provider: MainAPI?, onItemClick: (SearchResponse, String?) -> Unit) {
     if (items.isEmpty()) return
 
+    val tv = com.lagradost.cloudstream3.desktop.ui.theme.LocalTvMode.current
+    var focused by remember { mutableStateOf(false) }
     val displayItems = items.take(10)
     val maxPages = displayItems.size * 1000
     val initialPage = maxPages / 2
     val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { maxPages })
+    var savedPage by androidx.compose.runtime.saveable.rememberSaveable(items) { mutableIntStateOf(0) }
+    val tvPage = savedPage % displayItems.size
+    val activePage = if (tv) tvPage else pagerState.currentPage
     val metaMap = remember { mutableStateMapOf<String, HeroMeta>() }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(pagerState) {
+    LaunchedEffect(pagerState, tv, items, focused) {
         while (true) {
             delay(5000)
-            if (!pagerState.isScrollInProgress) {
+            if (tv) {
+                if (!focused) savedPage = (savedPage + 1) % displayItems.size
+            } else if (!pagerState.isScrollInProgress) {
                 try {
                     pagerState.animateScrollToPage(
-                        page = pagerState.currentPage + 1,
+                        page = (pagerState.currentPage + 1) % maxPages,
                         animationSpec = tween(durationMillis = 1200),
                     )
                 } catch (e: kotlinx.coroutines.CancellationException) {
@@ -88,10 +97,10 @@ fun HomeHeroCarousel(items: List<SearchResponse>, provider: MainAPI?, onItemClic
         }
     }
 
-    LaunchedEffect(pagerState.currentPage) {
+    LaunchedEffect(activePage, items) {
         val pagesToFetch = listOf(
-            pagerState.currentPage % displayItems.size,
-            (pagerState.currentPage + 1) % displayItems.size,
+            activePage % displayItems.size,
+            (activePage + 1) % displayItems.size,
         ).distinct()
 
         for (pageIdx in pagesToFetch) {
@@ -110,15 +119,19 @@ fun HomeHeroCarousel(items: List<SearchResponse>, provider: MainAPI?, onItemClic
                     var plot: String? = null
                     var score: String? = null
                     var year: Int? = null
+                    var duration: Int? = null
+                    var cast: String? = null
 
                     try {
                         val enriched = provider?.load(item.url)
                         if (enriched != null) {
-                            backdropUrl = enriched.backgroundPosterUrl
+                            backdropUrl = provider.fixUrlNull(enriched.backgroundPosterUrl)
                             tags = enriched.tags?.take(4) ?: emptyList()
                             plot = enriched.plot?.take(200)
                             score = enriched.score?.toStringNull(0.5, 10)
                             year = enriched.year
+                            duration = enriched.duration
+                            cast = enriched.actors?.take(5)?.joinToString { it.actor.name }
                         }
                     } catch (e: kotlinx.coroutines.CancellationException) {
                         throw e
@@ -183,7 +196,7 @@ fun HomeHeroCarousel(items: List<SearchResponse>, provider: MainAPI?, onItemClic
                         }
                     }
 
-                    val meta = HeroMeta(backdropUrl, tags, plot, score, year)
+                    val meta = HeroMeta(backdropUrl, tags, plot, score, year, duration, cast)
                     HeroCache.cache[cacheKey] = meta
                     metaMap[item.url] = meta
                 } catch (e: kotlinx.coroutines.CancellationException) {
@@ -193,6 +206,24 @@ fun HomeHeroCarousel(items: List<SearchResponse>, provider: MainAPI?, onItemClic
                 }
             }
         }
+    }
+
+    if (tv) {
+        val item = displayItems[tvPage]
+        val meta = metaMap[item.url]
+        TvHero(
+            title = cleanHeroTitle(item.name),
+            image = meta?.backdropUrl ?: provider?.fixUrlNull(item.posterUrl) ?: item.posterUrl,
+            meta = meta,
+            page = tvPage,
+            count = displayItems.size,
+            onFocus = { focused = it },
+            move = { delta ->
+                savedPage = (tvPage + delta + displayItems.size) % displayItems.size
+            },
+            open = { onItemClick(item, meta?.backdropUrl) },
+        )
+        return
     }
 
     // Always use a deep cinematic dark for the hero overlays — works in both light & dark mode
@@ -478,7 +509,7 @@ fun HomeHeroCarousel(items: List<SearchResponse>, provider: MainAPI?, onItemClic
             onClick = {
                 scope.launch {
                     pagerState.animateScrollToPage(
-                        page = pagerState.currentPage - 1,
+                        page = (pagerState.currentPage - 1 + maxPages) % maxPages,
                         animationSpec = androidx.compose.animation.core.tween(durationMillis = 1000),
                     )
                 }
@@ -492,7 +523,7 @@ fun HomeHeroCarousel(items: List<SearchResponse>, provider: MainAPI?, onItemClic
             onClick = {
                 scope.launch {
                     pagerState.animateScrollToPage(
-                        page = pagerState.currentPage + 1,
+                        page = (pagerState.currentPage + 1) % maxPages,
                         animationSpec = androidx.compose.animation.core.tween(durationMillis = 1000),
                     )
                 }

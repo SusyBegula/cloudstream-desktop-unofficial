@@ -11,6 +11,18 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
+data class ViewerProfile(val id: String, val name: String)
+
+enum class WatchList(val label: String) {
+    WATCHING("Watching"),
+    PLAN_TO_WATCH("Plan to watch"),
+    ON_HOLD("On hold"),
+    DROPPED("Dropped"),
+    COMPLETED("Completed"),
+}
+
+data class SavedTitle(val title: DesktopBookmark, val list: WatchList)
+
 data class DesktopBookmark(
     // E.g., "${apiName}_${url.hashCode()}"
     val id: String,
@@ -138,10 +150,45 @@ object DesktopDataStore {
         }
     }
 
-    private const val BOOKMARKS_KEY = "user_bookmarks"
+    // The original profile keeps the original storage keys. No migration is required.
+    private val defaultProfile = ViewerProfile("default", "Default")
+    val profiles = MutableStateFlow(listOf(defaultProfile) + getKey<List<ViewerProfile>>("viewer_profiles").orEmpty())
+    val activeProfile = MutableStateFlow(
+        profiles.value.firstOrNull { it.id == getKey<String>("active_profile") } ?: defaultProfile,
+    )
+    val libraryUpdates = MutableStateFlow(0)
+
+    fun switchProfile(profile: ViewerProfile) {
+        require(profile in profiles.value)
+        setKey("active_profile", profile.id)
+        activeProfile.value = profile
+        historyUpdates.value++
+        libraryUpdates.value++
+    }
+
+    fun addProfile(name: String) {
+        val clean = name.trim()
+        require(clean.isNotBlank() && profiles.value.none { it.name.equals(clean, true) })
+        val profile = ViewerProfile(java.util.UUID.randomUUID().toString(), clean)
+        profiles.value += profile
+        setKey("viewer_profiles", profiles.value.drop(1))
+        switchProfile(profile)
+    }
+
+    fun profileKey(key: String): String = profileKey(key, activeProfile.value.id)
+
+    fun getWatchLists(): List<SavedTitle> = getKey<List<SavedTitle>>(profileKey("watch_lists")).orEmpty()
+
+    fun setWatchList(title: DesktopBookmark, list: WatchList?) {
+        val remaining = getWatchLists().filterNot { it.title.id == title.id }
+        setKey(profileKey("watch_lists"), if (list == null) remaining else remaining + SavedTitle(title, list))
+        libraryUpdates.value++
+    }
+
+    private val bookmarksKey get() = profileKey("user_bookmarks")
 
     fun getBookmarks(): List<DesktopBookmark> {
-        val json = cache[BOOKMARKS_KEY] ?: return emptyList()
+        val json = cache[bookmarksKey] ?: return emptyList()
         return try {
             mapper.readValue(json, object : TypeReference<List<DesktopBookmark>>() {})
         } catch (e: Exception) {
@@ -154,23 +201,25 @@ object DesktopDataStore {
         // Remove if already exists to update it
         current.removeAll { it.id == bookmark.id }
         current.add(bookmark)
-        setKey(BOOKMARKS_KEY, current)
+        setKey(bookmarksKey, current)
+        libraryUpdates.value++
     }
 
     fun removeBookmark(id: String) {
         val current = getBookmarks().toMutableList()
         current.removeAll { it.id == id }
-        setKey(BOOKMARKS_KEY, current)
+        setKey(bookmarksKey, current)
+        libraryUpdates.value++
     }
 
     fun isBookmarked(id: String): Boolean {
         return getBookmarks().any { it.id == id }
     }
 
-    private const val WATCH_HISTORY_KEY = "user_watch_history"
+    private val watchHistoryKey get() = profileKey("user_watch_history")
 
     fun getAllWatchHistory(): List<WatchHistory> {
-        val json = cache[WATCH_HISTORY_KEY] ?: return emptyList()
+        val json = cache[watchHistoryKey] ?: return emptyList()
         return try {
             mapper.readValue(json, object : TypeReference<List<WatchHistory>>() {})
         } catch (e: Exception) {
@@ -179,7 +228,7 @@ object DesktopDataStore {
     }
 
     fun clearAllWatchHistory() {
-        removeKey(WATCH_HISTORY_KEY)
+        removeKey(watchHistoryKey)
         historyUpdates.value++
     }
 
@@ -187,7 +236,7 @@ object DesktopDataStore {
         val current = getAllWatchHistory().toMutableList()
         val removed = current.removeIf { it.parentId == parentId }
         if (removed) {
-            setKey(WATCH_HISTORY_KEY, current)
+            setKey(watchHistoryKey, current)
             historyUpdates.value++
         }
     }
@@ -228,7 +277,7 @@ object DesktopDataStore {
         val current = getAllWatchHistory().toMutableList()
         current.removeAll { it.parentId == newHistory.parentId && it.episodeId == newHistory.episodeId }
         current.add(newHistory)
-        setKey(WATCH_HISTORY_KEY, current)
+        setKey(watchHistoryKey, current)
         historyUpdates.value++
     }
 
@@ -330,3 +379,6 @@ object DesktopDataStore {
         }
     }
 }
+
+
+internal fun profileKey(key: String, id: String): String = if (id == "default") key else "profile/$id/$key"

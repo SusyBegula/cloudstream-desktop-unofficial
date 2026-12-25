@@ -7,6 +7,7 @@ import com.sun.jna.Pointer
 
 interface CLibrary : Library {
     fun setlocale(category: Int, locale: String?): String?
+    fun setenv(name: String, value: String, overwrite: Int): Int
 
     companion object {
         val INSTANCE: CLibrary? by lazy {

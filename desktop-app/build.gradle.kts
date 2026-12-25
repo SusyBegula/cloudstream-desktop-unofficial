@@ -147,7 +147,6 @@ compose.desktop {
         mainClass = "com.lagradost.cloudstream3.desktop.MainKt"
         jvmArgs +=
             listOf(
-                "-D_JAVA_AWT_WM_NONREPARENTING=1",
                 "-Dawt.useSystemAAFontSettings=on",
                 "-Dswing.aatext=true",
             )
@@ -178,7 +177,7 @@ compose.desktop {
             }
 
             packageName = "CloudStream-Desktop"
-            packageVersion = "0.1.3"
+            packageVersion = "0.1.4"
             description = "CloudStream Desktop Client"
             vendor = "CloudStream"
             includeAllModules = true // Required — jlink cannot detect dynamically-loaded modules (JNA, Playwright, Conscrypt)
@@ -215,7 +214,7 @@ val packageAppImageFile by tasks.registering {
     dependsOn("packageAppImage")
 
     doLast {
-        val appVersion = "0.1.3"
+        val appVersion = "0.1.4"
         val buildDir = layout.buildDirectory.get().asFile
         val distDir = buildDir.resolve("compose/binaries/main/app/CloudStream-Desktop")
         if (!distDir.exists()) {
@@ -435,4 +434,11 @@ val installLinuxApp by tasks.registering {
         println(" Launcher Command: ${launcher.absolutePath} (in PATH)")
         println("================================================================")
     }
+}
+
+// UI and profile tests must never read or change the viewer's installed extensions or library.
+tasks.withType<Test>().configureEach {
+    val home = temporaryDir.resolve("home")
+    systemProperty("user.home", home.absolutePath)
+    environment("APPDATA", home.absolutePath)
 }

@@ -27,6 +27,14 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 private val categoryCache = java.util.concurrent.ConcurrentHashMap<String, HomePageResponse>()
+internal fun reloadCategories(provider: MainAPI) {
+    provider.mainPage.forEach { categoryCache.remove("${provider.name}_${it.name}") }
+}
+
+internal fun randomTitle(provider: MainAPI): SearchResponse? =
+    provider.mainPage.mapNotNull { categoryCache["${provider.name}_${it.name}"] }
+        .flatMap { it.items }.flatMap { it.list }.randomOrNull()
+
 private val categoryMutex = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.sync.Mutex>()
 
 @Composable
@@ -39,6 +47,7 @@ fun HomeCategorySection(
     onViewAll: (MainAPI, String, List<SearchResponse>) -> Unit,
     onItemClick: (MainAPI, SearchResponse, String?) -> Unit,
 ) {
+    val tv = com.lagradost.cloudstream3.desktop.ui.theme.LocalTvMode.current
     val cacheKey = "${provider.name}_${pageData.name}"
     var homePage by remember(cacheKey) { mutableStateOf<HomePageResponse?>(categoryCache[cacheKey]) }
     var isLoading by remember(cacheKey) { mutableStateOf(homePage == null) }
@@ -96,6 +105,11 @@ fun HomeCategorySection(
             .alpha(alpha)
             .offset(x = offsetX),
     ) {
+        if (tv && isFirstPage) {
+            val featured = homePage?.items?.firstOrNull()?.list.orEmpty()
+            if (featured.isNotEmpty()) HomeHeroCarousel(featured, provider) { item, backdrop -> onItemClick(provider, item, backdrop) }
+            afterHeroContent()
+        }
         if (isLoading) {
             Box(modifier = Modifier.fillMaxWidth().height(150.dp), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -106,7 +120,7 @@ fun HomeCategorySection(
             }
         } else if (homePage != null && homePage!!.items.isNotEmpty()) {
             homePage!!.items.forEachIndexed { sectionIndex, section ->
-                if (isFirstPage && sectionIndex == 0 && section.list.size >= 3) {
+                if (!tv && isFirstPage && sectionIndex == 0 && section.list.size >= 3) {
                     HomeHeroCarousel(
                         items = section.list,
                         provider = provider,
@@ -114,7 +128,7 @@ fun HomeCategorySection(
                     )
                     afterHeroContent()
                 } else {
-                    val isLoop = section.list.size >= 4
+                    val isLoop = !tv && section.list.size >= 4
                     val categoryTitle = section.name.ifBlank { pageData.name }
                     CategoryRowWithHeader(
                         title = categoryTitle,

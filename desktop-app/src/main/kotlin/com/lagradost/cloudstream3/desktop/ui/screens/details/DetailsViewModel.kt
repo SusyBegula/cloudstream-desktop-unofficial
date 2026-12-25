@@ -155,7 +155,8 @@ object GlobalDetailsCache {
         return loaded
     }
 
-    suspend fun enrich(loaded: LoadResponse, url: String) {
+    suspend fun enrich(loaded: LoadResponse, url: String): TitleInfo {
+        var info = TitleInfo()
         withContext(Dispatchers.IO) {
             try {
                 val tmdbApiKey = "e6333b32409e02a4a6eba6fb7ff866bb"
@@ -330,8 +331,9 @@ object GlobalDetailsCache {
                     val isTv = matchedMediaType == "tv" || (matchedMediaType == null && isLoadedTv)
 
                     if (isTv) {
-                        val showUrl = "https://api.themoviedb.org/3/tv/$matchedId?api_key=$tmdbApiKey&append_to_response=credits,keywords"
+                        val showUrl = "https://api.themoviedb.org/3/tv/$matchedId?api_key=$tmdbApiKey&append_to_response=credits,keywords,images,content_ratings"
                         val showJson = JSONObject(com.lagradost.cloudstream3.app.get(showUrl).text)
+                        info = showJson.titleInfo(isSeries = true)
 
                         val backdropPath = showJson.optString("backdrop_path").takeIf { it.isNotBlank() && it != "null" }
                         val posterPath = showJson.optString("poster_path").takeIf { it.isNotBlank() && it != "null" }
@@ -451,8 +453,9 @@ object GlobalDetailsCache {
                         }
                     } else {
                         // Movie enrichment
-                        val movieUrl = "https://api.themoviedb.org/3/movie/$matchedId?api_key=$tmdbApiKey&append_to_response=credits"
+                        val movieUrl = "https://api.themoviedb.org/3/movie/$matchedId?api_key=$tmdbApiKey&append_to_response=credits,images,release_dates"
                         val movieJson = JSONObject(com.lagradost.cloudstream3.app.get(movieUrl).text)
+                        info = movieJson.titleInfo(isSeries = false)
 
                         val backdropPath = movieJson.optString("backdrop_path").takeIf { it.isNotBlank() && it != "null" }
                         val posterPath = movieJson.optString("poster_path").takeIf { it.isNotBlank() && it != "null" }
@@ -480,6 +483,7 @@ object GlobalDetailsCache {
             }
         }
         cache[url] = loaded
+        return info
     }
 
     suspend fun enrichEpisodes(loaded: LoadResponse, url: String, visibleEpisodes: List<Episode>): Boolean {
@@ -605,6 +609,9 @@ class DetailsViewModel(
     private val _response = MutableStateFlow<LoadResponse?>(GlobalDetailsCache.cache[url])
     val response: StateFlow<LoadResponse?> = _response.asStateFlow()
 
+    private val _titleInfo = MutableStateFlow(TitleInfo())
+    val titleInfo = _titleInfo.asStateFlow()
+
     private val _enrichmentTrigger = MutableStateFlow(0)
     val enrichmentTrigger: StateFlow<Int> = _enrichmentTrigger.asStateFlow()
 
@@ -650,7 +657,7 @@ class DetailsViewModel(
 
                 if (rawData != null) {
                     viewModelScope.launch {
-                        GlobalDetailsCache.enrich(rawData, url)
+                        _titleInfo.value = GlobalDetailsCache.enrich(rawData, url)
                         _enrichmentTrigger.value += 1
                     }
                 }

@@ -28,9 +28,12 @@ import com.lagradost.cloudstream3.desktop.repo.DesktopRepositoryManager
 import com.lagradost.cloudstream3.desktop.repo.SitePlugin
 import com.lagradost.cloudstream3.desktop.ui.components.DesktopUi
 import com.lagradost.cloudstream3.desktop.ui.components.FlagImage
+import com.lagradost.cloudstream3.desktop.ui.components.TvEmptyIcon
+import com.lagradost.cloudstream3.desktop.ui.components.tvFocus
 import com.lagradost.cloudstream3.desktop.ui.navigation.NavController
 import com.lagradost.cloudstream3.desktop.ui.screens.PluginSettingsDialog
 import com.lagradost.cloudstream3.desktop.ui.theme.AppearanceConfig
+import com.lagradost.cloudstream3.desktop.ui.theme.LocalTvMode
 import com.lagradost.cloudstream3.ui.settings.extensions.RepositoryData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -164,6 +167,7 @@ private fun ExtensionsListView(
         viewModel.getLocalPluginsNotFromSavedRepos()
     }
 
+    val tv = LocalTvMode.current
     val filteredRepos = remember(savedRepos, searchQuery) {
         if (searchQuery.isBlank()) {
             savedRepos
@@ -184,8 +188,9 @@ private fun ExtensionsListView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = 16.dp),
+            .padding(horizontal = if (tv) 0.dp else 24.dp, vertical = if (tv) 4.dp else 16.dp),
     ) {
+        if (tv) Text("Extensions", Modifier.padding(bottom = 20.dp), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         // Top Action Bar
         Row(
             modifier = Modifier
@@ -222,7 +227,7 @@ private fun ExtensionsListView(
                 shape = RoundedCornerShape(20.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = DesktopUi.Accent),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                modifier = Modifier.height(48.dp),
+                modifier = Modifier.height(48.dp).tvFocus(20.dp),
             ) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
@@ -235,7 +240,7 @@ private fun ExtensionsListView(
                 enabled = !isFetching,
                 shape = RoundedCornerShape(20.dp),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                modifier = Modifier.height(48.dp),
+                modifier = Modifier.height(48.dp).tvFocus(20.dp),
             ) {
                 if (isFetching) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -259,7 +264,7 @@ private fun ExtensionsListView(
                 },
                 shape = RoundedCornerShape(20.dp),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                modifier = Modifier.height(48.dp),
+                modifier = Modifier.height(48.dp).tvFocus(20.dp),
             ) {
                 Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
@@ -288,7 +293,8 @@ private fun ExtensionsListView(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.padding(32.dp),
                 ) {
-                    Surface(
+                    if (tv) TvEmptyIcon(Icons.Default.Extension)
+                    else Surface(
                         shape = CircleShape,
                         color = DesktopUi.SurfaceElevated,
                         modifier = Modifier.size(80.dp),
@@ -302,9 +308,9 @@ private fun ExtensionsListView(
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(20.dp))
+                    if (!tv) Spacer(modifier = Modifier.height(20.dp))
                     Text(
-                        "No Extensions Installed",
+                        if (tv) "No extensions installed" else "No Extensions Installed",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = DesktopUi.TextPrimary,

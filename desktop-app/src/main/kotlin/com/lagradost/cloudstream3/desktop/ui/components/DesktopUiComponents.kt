@@ -45,11 +45,11 @@ data class DesktopThemeColors(
 fun darkDesktopColors(accent: Color, amoled: Boolean) = DesktopThemeColors(
     Accent = accent,
     AccentSoft = accent.copy(alpha = 0.22f),
-    Background = if (amoled) Color.Black else Color(0xFF0C0C16), // Deep charcoal with a subtle cool tone
-    SurfaceCard = if (amoled) Color.Black else Color(0xFF161624), // Slightly lifted card surface
-    SurfaceElevated = if (amoled) Color(0xFF0A0A0A) else Color(0xFF20202E), // Hover/elevated state
-    TextPrimary = Color(0xFFF3F4F6),
-    TextMuted = Color(0xFF9CA3AF),
+    Background = if (amoled) Color.Black else Color(0xFF111111), // Deep charcoal with a subtle cool tone
+    SurfaceCard = if (amoled) Color.Black else Color(0xFF1C1C20), // Slightly lifted card surface
+    SurfaceElevated = if (amoled) Color(0xFF0A0A0A) else Color(0xFF2B2C30), // Hover/elevated state
+    TextPrimary = if (amoled) Color(0xFFF3F4F6) else Color(0xFFE9EAEE),
+    TextMuted = if (amoled) Color(0xFF9CA3AF) else Color(0xFF9BA0A4),
     Divider = Color(0xFF2A2A38),
 )
 
@@ -128,6 +128,7 @@ fun CategoryRowWithHeader(
     trailingHeaderExtra: @Composable (() -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
+    val tv = com.lagradost.cloudstream3.desktop.ui.theme.LocalTvMode.current
     val initialIndex = remember(isInfinite, itemCount) {
         if (isInfinite && itemCount > 0) (Int.MAX_VALUE / 2) - ((Int.MAX_VALUE / 2) % itemCount) else 0
     }
@@ -140,12 +141,15 @@ fun CategoryRowWithHeader(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 4.dp, top = 20.dp, bottom = 10.dp, end = 4.dp),
+                .padding(start = if (tv) 16.dp else 4.dp, top = 20.dp, bottom = 10.dp, end = if (tv) 16.dp else 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
                 text = title,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = DesktopUi.TextPrimary,
@@ -158,8 +162,8 @@ fun CategoryRowWithHeader(
                 }
 
                 if (onViewAll != null) {
-                    TextButton(onClick = onViewAll) {
-                        Text("View All", color = DesktopUi.Accent)
+                    TextButton(onClick = onViewAll, modifier = Modifier.tvFocus()) {
+                        Text("View All", color = if (tv) DesktopUi.TextPrimary else DesktopUi.Accent)
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                 }
@@ -214,7 +218,7 @@ private fun ScrollChevron(
         enabled = enabled,
         modifier = Modifier
             .padding(horizontal = 2.dp)
-            .size(40.dp),
+            .size(40.dp).tvFocus(),
         shape = CircleShape,
         color = DesktopUi.SurfaceElevated.copy(alpha = alpha),
         shadowElevation = if (enabled) 4.dp else 0.dp,
@@ -260,6 +264,7 @@ fun PosterTitleLabel(
 @Composable
 fun Modifier.posterHoverEffect(): Modifier {
     val interaction = remember { MutableInteractionSource() }
+    if (com.lagradost.cloudstream3.desktop.ui.theme.LocalTvMode.current) return tvFocus()
     val hovered by interaction.collectIsHoveredAsState()
     val scale by animateFloatAsState(
         targetValue = if (hovered) 1.05f else 1f,

@@ -58,6 +58,10 @@ fun DesktopAppShell(
             DesktopRepositoryManager.autoUpdatePlugins()
         }
     }
+    if (com.lagradost.cloudstream3.desktop.ui.theme.LocalTvMode.current) {
+        TvAppShell(navController, homeViewModel, content)
+        return
+    }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val compact = maxWidth < 1240.dp

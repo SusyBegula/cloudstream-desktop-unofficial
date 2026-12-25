@@ -28,12 +28,17 @@ import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.SearchResponse
 import com.lagradost.cloudstream3.desktop.ui.components.DesktopUi
 import com.lagradost.cloudstream3.desktop.ui.components.PaginationControls
+import com.lagradost.cloudstream3.desktop.ui.components.TitleFilter
+import com.lagradost.cloudstream3.desktop.ui.components.tvFocus
 import com.lagradost.cloudstream3.desktop.ui.navigation.NavController
 import com.lagradost.cloudstream3.desktop.ui.navigation.Screen
 import com.lagradost.cloudstream3.desktop.ui.screens.home.HomeViewModel
 import com.lagradost.cloudstream3.desktop.ui.screens.home.PREF_SELECTED_PROVIDER
 import com.lagradost.cloudstream3.desktop.ui.screens.home.isRealProvider
 import com.lagradost.cloudstream3.desktop.ui.theme.AppearanceConfig
+import com.lagradost.cloudstream3.desktop.ui.theme.LocalTvMode
+import java.time.Year
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -44,8 +49,6 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.time.Year
-import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -105,14 +108,14 @@ fun BrowseScreen(
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(categoryPage?.headerTitle ?: "Browser", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+                    Text(categoryPage?.headerTitle ?: "Browser", style = if (LocalTvMode.current) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
                     Text("Discover your next movie, show or anime.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (categoryPage == null) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             BrowseCategory.entries.forEach { category ->
-                                FilterChip(selected = filters.category == category, onClick = {
+                                TitleFilter(category.label, filters.category == category) {
                                     viewModel.setFilters(filters.copy(category = category, genre = null))
-                                }, label = { Text(category.label) })
+                                }
                             }
                         }
                     }
@@ -411,7 +414,8 @@ private fun <T> BrowseFilterChip(
     Box {
         Surface(
             onClick = { expanded = true },
-            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.tvFocus(24.dp),
+            shape = RoundedCornerShape(if (LocalTvMode.current) 24.dp else 10.dp),
             color = if (isActive) DesktopUi.Accent.copy(alpha = 0.14f) else DesktopUi.SurfaceElevated.copy(alpha = 0.65f),
             border = BorderStroke(
                 1.dp,
@@ -498,7 +502,7 @@ private fun BrowseCard(
         onClick = onClick,
         enabled = !isLoading,
         shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().tvFocus(),
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f), contentAlignment = Alignment.Center) {
             Icon(Icons.Default.Movie, contentDescription = null, modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -23,7 +23,7 @@ fun EmbeddedVideoPlayer(
     onClose: () -> Unit,
 ) {
     var currentLinkIndex by remember { mutableStateOf(launchData.initialIndex) }
-    val autoPlay = DesktopDataStore.getKey<Boolean>(com.lagradost.cloudstream3.desktop.player.PlayerConfig.PREF_AUTO_PLAY) ?: true
+    val tv = com.lagradost.cloudstream3.desktop.ui.theme.LocalTvMode.current
 
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -47,6 +47,37 @@ fun EmbeddedVideoPlayer(
                 WindowPlacement.Maximized
             },
         )
+    }
+
+    val controls = remember(tv, launchData) {
+        if (tv) TvPlaybackState(launchData.links.size > 1, launchData.nextEpisode != null || launchData.onPlayNext != null) else null
+    }
+    fun close(playNext: Boolean = false) {
+        if (windowState?.placement == WindowPlacement.Fullscreen) windowState.placement = previousPlacement
+        launchData.onClosed?.invoke()
+        if (playNext) launchData.nextEpisode?.onPlay?.invoke() ?: launchData.onPlayNext?.invoke()
+        onClose()
+    }
+    fun toggleFullscreen() {
+        if (windowState?.placement == WindowPlacement.Fullscreen) {
+            windowState.placement = previousPlacement
+        } else {
+            previousPlacement = windowState?.placement ?: WindowPlacement.Maximized
+            windowState?.placement = WindowPlacement.Fullscreen
+        }
+    }
+    fun perform(action: PlaybackAction) {
+        when (action) {
+            PlaybackAction.BACK -> close()
+            PlaybackAction.FULLSCREEN -> toggleFullscreen()
+            PlaybackAction.NEXT -> close(playNext = true)
+            PlaybackAction.SOURCE -> {
+                currentStartPositionMs = lastPositionSec * 1000L
+                currentLinkIndex = (currentLinkIndex + 1) % launchData.links.size
+                isLoading = true
+            }
+            else -> action.command?.let { controls?.command?.invoke(it) }
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -78,7 +109,7 @@ fun EmbeddedVideoPlayer(
             .background(Color.Black),
     ) {
         // --- Top AppBar for Back Button ---
-        if (!isFullscreen && !isFinished) {
+        if (!tv && !isFullscreen && !isFinished) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -87,13 +118,7 @@ fun EmbeddedVideoPlayer(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(
-                    onClick = {
-                        if (windowState?.placement == WindowPlacement.Fullscreen) {
-                            windowState.placement = previousPlacement
-                        }
-                        launchData.onClosed?.invoke()
-                        onClose()
-                    },
+                    onClick = { close() },
                     modifier = Modifier.padding(horizontal = 8.dp),
                 ) {
                     Icon(
@@ -124,11 +149,14 @@ fun EmbeddedVideoPlayer(
                         ComposeMpvPlayer(
                             modifier = Modifier.fillMaxSize(),
                             link = launchData.links[currentLinkIndex],
+                            controls = controls,
+                            perform = ::perform,
                             title = launchData.title,
                             subtitles = launchData.subtitles,
                             startPositionMs = currentStartPositionMs,
                             isFullscreen = isFullscreen,
                             onPlaybackReady = {
+                                controls?.reveal()
                                 isLoading = false
                             },
                             onPlaybackError = { error ->
@@ -157,14 +185,7 @@ fun EmbeddedVideoPlayer(
                                 }
                                 isFinished = true
                             },
-                            onToggleFullscreen = {
-                                if (windowState?.placement == WindowPlacement.Fullscreen) {
-                                    windowState.placement = previousPlacement
-                                } else {
-                                    previousPlacement = windowState?.placement ?: WindowPlacement.Maximized
-                                    windowState?.placement = WindowPlacement.Fullscreen
-                                }
-                            },
+                            onToggleFullscreen = ::toggleFullscreen,
                             onPositionChange = { posMs, durMs ->
                                 val currentPosSec = posMs / 1000L
                                 val currentDurSec = durMs / 1000L
@@ -181,13 +202,7 @@ fun EmbeddedVideoPlayer(
                                     DesktopDataStore.setLastWatched(updatedHistory)
                                 }
                             },
-                            onCloseRequest = {
-                                if (windowState?.placement == WindowPlacement.Fullscreen) {
-                                    windowState.placement = previousPlacement
-                                }
-                                launchData.onClosed?.invoke()
-                                onClose()
-                            },
+                            onCloseRequest = { close() },
                         )
                     }
                 }
@@ -251,29 +266,19 @@ fun EmbeddedVideoPlayer(
             if (isFinished) {
                 NextEpisodeOverlay(
                     launchData = launchData,
-                    onPlayNext = {
-                        if (isFullscreen) {
-                            windowState.placement = previousPlacement
-                        }
-                        launchData.onClosed?.invoke()
-                        launchData.nextEpisode?.onPlay?.invoke() ?: launchData.onPlayNext?.invoke()
-                        onClose()
-                    },
+                    onPlayNext = { close(playNext = true) },
                     onReplay = {
                         currentStartPositionMs = 0L
                         isFinished = false
                         isLoading = true
                         replayTrigger++
                     },
-                    onClose = {
-                        if (isFullscreen) {
-                            windowState.placement = previousPlacement
-                        }
-                        launchData.onClosed?.invoke()
-                        onClose()
-                    },
+                    onClose = { close() },
                 )
             }
+        }
+        if (controls != null && !isLoading && !isFinished && errorMessage == null) {
+            TvPlaybackControls(controls, launchData.title.orEmpty(), lastPositionSec, lastDurationSec, currentLinkIndex, ::perform)
         }
     }
 }

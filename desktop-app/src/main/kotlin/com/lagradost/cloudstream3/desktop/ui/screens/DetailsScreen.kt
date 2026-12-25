@@ -33,10 +33,15 @@ import androidx.compose.ui.window.DialogProperties
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.desktop.ui.components.DesktopUi
 import com.lagradost.cloudstream3.desktop.ui.components.PaginationControls
+import com.lagradost.cloudstream3.desktop.ui.components.searchFieldColors
+import com.lagradost.cloudstream3.desktop.ui.components.tvFocus
 import com.lagradost.cloudstream3.desktop.ui.navigation.NavController
 import com.lagradost.cloudstream3.desktop.ui.screens.details.*
+import com.lagradost.cloudstream3.desktop.ui.theme.LocalTvMode
+import com.lagradost.common.storage.DesktopDataStore
 import com.lagradost.player.impl.PlayerLinkHandler
 import dev.chrisbanes.haze.HazeState
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,8 +56,9 @@ fun ComposeDetailsScreen(navController: NavController, provider: MainAPI, url: S
     val activeLinkData by viewModel.activeLinkData.collectAsState()
     val isPanelOpen by viewModel.isPanelOpen.collectAsState()
     val enrichmentTrigger by viewModel.enrichmentTrigger.collectAsState()
+    val titleInfo by viewModel.titleInfo.collectAsState()
 
-    Surface(modifier = Modifier.fillMaxSize()) {
+    Surface(modifier = Modifier.fillMaxSize(), color = if (LocalTvMode.current) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.surface) {
         Box(modifier = Modifier.fillMaxSize()) {
             // 1. Details Content
             if (isLoading) {
@@ -64,7 +70,7 @@ fun ComposeDetailsScreen(navController: NavController, provider: MainAPI, url: S
                     }
                 }
             } else if (response != null) {
-                DetailsContent(navController, provider, response!!, enrichmentTrigger, isLoading = false, onPlay = viewModel::openLinksPanel, onEnrichEpisodes = viewModel::enrichVisibleEpisodes)
+                DetailsContent(navController, provider, response!!, enrichmentTrigger, titleInfo = titleInfo, isLoading = false, onPlay = viewModel::openLinksPanel, onEnrichEpisodes = viewModel::enrichVisibleEpisodes)
             } else {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -140,6 +146,7 @@ fun DetailsContent(
     isLoading: Boolean = false,
     onPlay: (LinksPanelRequest) -> Unit,
     onEnrichEpisodes: (List<Episode>) -> Unit = {},
+    titleInfo: TitleInfo = TitleInfo(),
 ) {
     val scrollState = androidx.compose.foundation.lazy.rememberLazyListState()
     val hazeState = remember { HazeState() }
@@ -164,8 +171,9 @@ fun DetailsContent(
         )
     }
 
-    val lastSavedSeason = remember(data.url) {
-        com.lagradost.common.storage.DesktopDataStore.getKey<Int>("last_season_${provider.name}_${data.url}")
+    val seasonKey = DesktopDataStore.profileKey("last_season_${provider.name}_${data.url}")
+    val lastSavedSeason = remember(seasonKey) {
+        DesktopDataStore.getKey<Int>(seasonKey)
     }
 
     val seasons = remember(data, enrichmentTrigger) {
@@ -196,7 +204,7 @@ fun DetailsContent(
                 ?: lastSavedSeason?.takeIf { it in seasons }
                 ?: seasons.first()
             selectedSeason = validSeason
-            com.lagradost.common.storage.DesktopDataStore.setKey("last_season_${provider.name}_${data.url}", validSeason)
+            DesktopDataStore.setKey(seasonKey, validSeason)
         }
     }
 
@@ -266,10 +274,37 @@ fun DetailsContent(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    val tv = LocalTvMode.current
+    val episodesFocus = remember { FocusRequester() }
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val viewport = maxHeight
         LazyColumn(state = scrollState, modifier = Modifier.fillMaxSize()) {
             item {
-                Box(modifier = Modifier.fillMaxWidth()) {
+                if (tv) {
+                    val start = when (data) {
+                        is MovieLoadResponse -> provider.newEpisode(data.dataUrl) { name = data.name; posterUrl = data.posterUrl }
+                        is TorrentLoadResponse -> provider.newEpisode(data.torrent ?: data.magnet ?: "") { name = data.name; posterUrl = data.posterUrl }
+                        is LiveStreamLoadResponse -> provider.newEpisode(data.dataUrl) { name = data.name; posterUrl = data.posterUrl }
+                        else -> allEpisodes.find { it.data == latestHistory?.episodeId } ?: allEpisodes.firstOrNull()
+                    }
+                    TvDetails(
+                        provider, data, titleInfo, viewport,
+                        resume = latestHistory != null && PlayerLinkHandler.resumeStartSeconds(latestHistory.position, latestHistory.duration) > 0 &&
+                            (latestHistory.episodeId == start?.data || data is MovieLoadResponse),
+                        loading = isLoading,
+                        download = start?.takeIf { data is MovieLoadResponse || data is TorrentLoadResponse },
+                        onDownload = { navigateToPlay(provider, data, it, onPlay, autoPlay = false) },
+                        play = start?.let { ep -> { navigateToPlay(provider, data, ep, onPlay) } },
+                        showEpisodes = if (data is TvSeriesLoadResponse || data is AnimeLoadResponse) {
+                            {
+                                coroutineScope.launch {
+                                    scrollState.scrollToItem(1)
+                                    episodesFocus.requestFocus()
+                                }
+                            }
+                        } else null,
+                    )
+                } else Box(modifier = Modifier.fillMaxWidth()) {
                     DetailsBackdrop(provider = provider, data = data, scrollState = scrollState, hazeState = hazeState)
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Spacer(modifier = Modifier.fillMaxWidth().heightIn(min = com.lagradost.cloudstream3.desktop.ui.LocalAppHeaderHeight.current).aspectRatio(16f / 2.0f))
@@ -287,7 +322,7 @@ fun DetailsContent(
                 }
             } else {
                 item {
-                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                    Box(modifier = Modifier.fillMaxWidth().focusRequester(episodesFocus), contentAlignment = Alignment.TopCenter) {
                         Column(modifier = Modifier.widthIn(max = 1000.dp).padding(horizontal = 16.dp)) {
                             when (data) {
                                 is MovieLoadResponse, is TorrentLoadResponse -> {
@@ -299,6 +334,7 @@ fun DetailsContent(
                                         )
                                         Spacer(modifier = Modifier.height(12.dp))
                                     }
+                                    if (tv) return@Column
                                     val movieUrl = if (data is TorrentLoadResponse) (data.torrent ?: data.magnet ?: "") else (data as MovieLoadResponse).dataUrl
                                     val movieEp = remember(movieUrl) {
                                         provider.newEpisode(movieUrl) {
@@ -320,7 +356,7 @@ fun DetailsContent(
                                             onClick = {
                                                 navigateToPlay(provider, data, movieEp, onPlay)
                                             },
-                                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                                            modifier = Modifier.weight(1f).fillMaxHeight().tvFocus(),
                                             shape = RoundedCornerShape(8.dp),
                                         ) {
                                             Icon(Icons.Default.PlayArrow, contentDescription = "Play")
@@ -356,6 +392,7 @@ fun DetailsContent(
                                     Spacer(modifier = Modifier.height(32.dp))
                                 }
                                 is LiveStreamLoadResponse -> {
+                                    if (tv) return@Column
                                     Button(
                                         onClick = {
                                             val ep = provider.newEpisode(data.dataUrl) {
@@ -364,7 +401,7 @@ fun DetailsContent(
                                             }
                                             navigateToPlay(provider, data, ep, onPlay)
                                         },
-                                        modifier = Modifier.fillMaxWidth().height(56.dp),
+                                        modifier = Modifier.fillMaxWidth().height(56.dp).tvFocus(),
                                         shape = RoundedCornerShape(8.dp),
                                         colors = ButtonDefaults.buttonColors(containerColor = Color.Red),
                                     ) {
@@ -413,12 +450,12 @@ fun DetailsContent(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         ) {
-                                            Button(
+                                            if (!tv || allEpisodes.none { it.data == latestHistory.episodeId }) Button(
                                                 onClick = {
                                                     val ep = resumeEp ?: data.episodes.firstOrNull()
                                                     if (ep != null) navigateToPlay(provider, data, ep, onPlay)
                                                 },
-                                                modifier = Modifier.weight(1f).height(56.dp),
+                                                modifier = Modifier.weight(1f).height(56.dp).tvFocus(),
                                                 shape = RoundedCornerShape(8.dp),
                                             ) {
                                                 Icon(Icons.Default.PlayArrow, contentDescription = "Continue Watching", tint = MaterialTheme.colorScheme.onPrimary)
@@ -428,7 +465,7 @@ fun DetailsContent(
                                             if (nextEp != null) {
                                                 OutlinedButton(
                                                     onClick = { navigateToPlay(provider, data, nextEp, onPlay) },
-                                                    modifier = Modifier.weight(1f).height(56.dp),
+                                                    modifier = Modifier.weight(1f).height(56.dp).tvFocus(),
                                                     shape = RoundedCornerShape(8.dp),
                                                 ) {
                                                     Icon(Icons.Default.SkipNext, contentDescription = "Play Next", modifier = Modifier.size(18.dp))
@@ -462,7 +499,7 @@ fun DetailsContent(
                                         selectedSeason = selectedSeason,
                                         onSelectSeason = { season ->
                                             selectedSeason = season
-                                            com.lagradost.common.storage.DesktopDataStore.setKey("last_season_${provider.name}_${data.url}", season)
+                                            DesktopDataStore.setKey(seasonKey, season)
                                             episodeSearchQuery = ""
                                         },
                                         dubStatuses = emptyList(),
@@ -508,12 +545,12 @@ fun DetailsContent(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         ) {
-                                            Button(
+                                            if (!tv || allEpisodes.none { it.data == latestHistory.episodeId }) Button(
                                                 onClick = {
                                                     val ep = resumeEp ?: allAnimeEpisodes.firstOrNull()
                                                     if (ep != null) navigateToPlay(provider, data, ep, onPlay)
                                                 },
-                                                modifier = Modifier.weight(1f).height(56.dp),
+                                                modifier = Modifier.weight(1f).height(56.dp).tvFocus(),
                                                 shape = RoundedCornerShape(8.dp),
                                             ) {
                                                 Icon(Icons.Default.PlayArrow, contentDescription = "Continue Watching", tint = MaterialTheme.colorScheme.onPrimary)
@@ -523,7 +560,7 @@ fun DetailsContent(
                                             if (nextEp != null) {
                                                 OutlinedButton(
                                                     onClick = { navigateToPlay(provider, data, nextEp, onPlay) },
-                                                    modifier = Modifier.weight(1f).height(56.dp),
+                                                    modifier = Modifier.weight(1f).height(56.dp).tvFocus(),
                                                     shape = RoundedCornerShape(8.dp),
                                                 ) {
                                                     Icon(Icons.Default.SkipNext, contentDescription = "Play Next", modifier = Modifier.size(18.dp))
@@ -557,7 +594,7 @@ fun DetailsContent(
                                         selectedSeason = selectedSeason,
                                         onSelectSeason = { season ->
                                             selectedSeason = season
-                                            com.lagradost.common.storage.DesktopDataStore.setKey("last_season_${provider.name}_${data.url}", season)
+                                            DesktopDataStore.setKey(seasonKey, season)
                                             episodeSearchQuery = ""
                                         },
                                         dubStatuses = dubStatuses,
@@ -630,6 +667,10 @@ fun DetailsContent(
                         }
                     }
                 }
+            }
+            if (tv && !isLoading) {
+                item { TvTitleExtras(navController, provider, data) }
+                item { TvRecommendations(navController, provider, data) }
             }
             item {
                 Spacer(modifier = Modifier.height(32.dp))
@@ -778,7 +819,8 @@ private fun EpisodeToolbar(
                         }
                     }
                 },
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(if (LocalTvMode.current) 26.dp else 8.dp),
+                colors = searchFieldColors(),
                 textStyle = MaterialTheme.typography.bodyMedium,
             )
             LaunchedEffect(isSearchActive) { if (isSearchActive) searchFocusRequester.requestFocus() }
